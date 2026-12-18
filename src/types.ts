@@ -5,11 +5,16 @@
 import { audioDefaults, type AudioSettings, type AudioTask, type AudioOutcome } from './audio-types.ts';
 import { screenSettingsOf, type ScreenSettings } from './screen.ts';
 import { localVisionSettingsOf, type LocalVisionSettings } from './local-vision.ts';
-export const VERSION = '0.5.0';
+export const VERSION = '0.6.0';
 export const MiB = 1024 * 1024;
 export const MAX_PIXELS = 40_000_000;
 export const MAX_OUTPUT = 8 * MiB;
 export const MAX_FRAMES = 8;
+export const MAX_VIDEO_FRAMES = 30;
+export type VideoSamplingSettings = {
+  mode: 'smart' | 'uniform'; maxFrames?: number; intervalSeconds: number; segmentSeconds: number;
+};
+export const videoSamplingDefaults: VideoSamplingSettings = { mode: 'smart', intervalSeconds: 2, segmentSeconds: 30 };
 export type MediaKind = 'image' | 'animation' | 'video' | 'audio';
 export type MediaInfo = {
   kind: MediaKind; mime: string; width: number; height: number;
@@ -27,6 +32,7 @@ export type PrepareInput = {
   sessionId: string; mediaRef: string; fromSeconds?: number; toSeconds?: number;
   atSeconds?: number; detail?: 'overview' | 'detail'; layout?: 'frames' | 'sheet'; crop?: Crop;
   focus?: 'whole' | 'auto'; maxFrames?: number; sampleFps?: 1 | 2 | 4 | 6;
+  sampling?: 'smart' | 'uniform'; sampleIntervalSeconds?: number; maxImages?: number;
 };
 export type PreparedImage = {
   mime: 'image/jpeg'; base64: string; width: number; height: number;
@@ -57,6 +63,7 @@ export type UnderstoodMedia = {
   status: 'completed' | 'partial' | 'failed';
 };
 export interface VisionService {
+  readonly supportsMaxImages?: true;
   status(): Record<string, unknown>;
   offerMedia(input: { sessionId: string; base64: string; mime: string }, options?: CallOptions): Promise<MediaOffer>;
   describe(input: { sessionId: string; mediaRef: string }, options?: CallOptions): Promise<MediaOffer>;
@@ -67,7 +74,7 @@ export interface AudiovisualService extends VisionService {
   readonly audiovisualApiVersion: '1.0.0';
   understand(input: UnderstandInput, options?: CallOptions): Promise<UnderstoodMedia>;
 }
-export type Config = { ttlSeconds: number; maxMediaMiB: number; maxTotalMiB: number; audio?: AudioSettings; visual?: VisualSettings; screen?: ScreenSettings; visualUnderstanding?: LocalVisionSettings };
+export type Config = { ttlSeconds: number; maxMediaMiB: number; maxTotalMiB: number; audio?: AudioSettings; visual?: VisualSettings; screen?: ScreenSettings; visualUnderstanding?: LocalVisionSettings; videoSampling?: VideoSamplingSettings };
 export const defaults: Config = { ttlSeconds: 1800, maxMediaMiB: 64, maxTotalMiB: 256 };
 export class VisionError extends Error {
   code: string;
@@ -134,6 +141,7 @@ export function configOf(value: unknown): Config {
     result.audio = next;
   }
   if (o.visual !== undefined) result.visual = visualSettingsOf(o.visual);
+  if (o.videoSampling !== undefined) result.videoSampling = videoSamplingSettingsOf(o.videoSampling);
   if (o.screen !== undefined) result.screen = screenSettingsOf(o.screen);
   if (o.visualUnderstanding !== undefined) result.visualUnderstanding = localVisionSettingsOf(o.visualUnderstanding);
   // Legacy decoder paths are deliberately ignored; saved media limits remain valid.
@@ -166,4 +174,22 @@ export function cropOf(value: unknown): Crop | undefined {
     width: numberIn(o.width, 0.001, 1, '裁剪宽度'), height: numberIn(o.height, 0.001, 1, '裁剪高度') };
   if (crop.x + crop.width > 1 + 1e-9 || crop.y + crop.height > 1 + 1e-9) fail('invalid_input', '裁剪区域超出画面。');
   return crop;
+}
+
+export function videoSamplingSettingsOf(value: unknown): VideoSamplingSettings {
+  const o = object(value), next = { ...videoSamplingDefaults };
+  if (o.mode !== undefined) {
+    if (o.mode !== 'smart' && o.mode !== 'uniform') fail('invalid_config', '视频采样方式无效。');
+    next.mode = o.mode;
+  }
+  if (o.maxFrames !== undefined) {
+    next.maxFrames = numberIn(o.maxFrames, 2, MAX_VIDEO_FRAMES, '视频画面上限');
+    if (!Number.isInteger(next.maxFrames)) fail('invalid_config', '视频画面上限必须为整数。');
+  }
+  if (o.intervalSeconds !== undefined) next.intervalSeconds = numberIn(o.intervalSeconds, 0.25, 60, '视频采样间隔');
+  if (o.segmentSeconds !== undefined) {
+    next.segmentSeconds = numberIn(o.segmentSeconds, 1, 60, '视频默认分析时长');
+    if (!Number.isInteger(next.segmentSeconds)) fail('invalid_config', '视频默认分析时长必须为整数秒。');
+  }
+  return next;
 }

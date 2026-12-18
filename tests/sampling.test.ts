@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { selectSamples, difference } from '../src/sampling.ts';
+import { selectSamples, difference, uniformSamples } from '../src/sampling.ts';
 import { configOf, defaults } from '../src/types.ts';
 test('static sequence has bounded temporal checks and both interval endpoints', () => {
   const times = Array.from({ length: 61 }, (_, i) => i / 2);
@@ -47,4 +47,22 @@ test('sampling rejects fractional budgets and nonmonotonic or invalid times', ()
   assert.throws(() => selectSamples(grids, [0, 1], 2.5));
   assert.throws(() => selectSamples(grids, [1, 0], 2));
   assert.throws(() => selectSamples(grids, [0, Number.NaN], 2));
+});
+
+test('uniform sampling distributes the rounded target across the whole interval when capped', () => {
+  const normal = uniformSamples(0, 30, 2, 30);
+  assert.deepEqual(normal.samples.map(sample => sample.atSeconds), Array.from({ length: 15 }, (_, i) => 1 + 2 * i));
+  assert.equal(normal.intervalSeconds, 2); assert.equal(normal.omittedCandidates, 0);
+  const limited = uniformSamples(10, 70, .25, 15);
+  assert.equal(limited.samples.length, 15); assert.equal(limited.samples[0].atSeconds, 12);
+  assert.equal(limited.samples.at(-1)!.atSeconds, 68); assert.equal(limited.intervalSeconds, 4);
+  assert.equal(limited.omittedCandidates, 225);
+  const tiny = uniformSamples(0, .1, 2, 30);
+  assert.equal(tiny.samples.length, 1); assert.ok(tiny.samples[0].atSeconds < .1);
+});
+
+test('uniform sampling rejects invalid time, interval and frame limits', () => {
+  for (const args of [[0, 30, 0, 30], [0, 30, NaN, 30], [0, 0, 2, 30], [-1, 30, 2, 30],
+    [0, Infinity, 2, 30], [0, 30, 2, 31], [0, 30, 2, 2.5]])
+    assert.throws(() => uniformSamples(...args as [number, number, number, number]));
 });

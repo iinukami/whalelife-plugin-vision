@@ -92,6 +92,7 @@ async function page(initial = fixtureState()) {
     delete state.applyError; state.pendingReload = false; state.appliedRevision = controls.wrongAppliedRevision ? 'outdated-revision' : state.revision;
     state.status.screen = { ...state.status.screen, ...state.config.screen };
     state.status.visual = structuredClone(state.config.visual);
+    if (state.videoSamplingDefaults) state.status.videoSampling = { ...state.videoSamplingDefaults, ...state.config.videoSampling };
     state.status.localVision = { backend: state.config.visualUnderstanding?.backend ?? 'main', source: state.config.visualUnderstanding?.source ?? 'connection',
       configured: state.config.visualUnderstanding?.source === 'managed' || !!state.config.visualUnderstanding?.modelId, busy: false };
     state.status.localDescriptionTools = state.status.localVision.backend === 'ollama';
@@ -699,4 +700,97 @@ test('a closed owned console with unconfirmed cleanup stays unavailable and offe
   assert.equal(h.element('ollamaError').hidden, true); assert.equal(h.element('ollamaActionError').hidden, true);
   assert.match(h.element('ollamaState').textContent, /未运行/);
   assert.deepEqual(h.requests.filter(r => r.path.includes('/ollama/')).map(r => r.path), ['/plugins/vision/ollama/stop', '/plugins/vision/ollama/stop']);
+});
+
+function videoSamplingState(): any {
+  const state = applicableState();
+  state.videoSamplingDefaults = { mode: 'smart', intervalSeconds: 2, segmentSeconds: 30 };
+  state.status.videoSampling = { ...state.videoSamplingDefaults };
+  return state;
+}
+
+test('an older service leaves video sampling unavailable and unrelated saves omit unsupported settings', async t => {
+  const h = await page(applicableState()); t.after(() => h.close());
+  assert.equal(h.element('videoSamplingOptions').hidden, true);
+  assert.equal(h.element('videoSamplingUnavailable').hidden, false);
+  for (const name of ['videoSamplingMode', 'videoMaxFrames', 'videoIntervalSeconds', 'videoSegmentSeconds']) assert.equal(h.field(name).disabled, true);
+  assert.equal(h.element('save').disabled, true);
+  await h.edit('ttlSeconds', '1200'); await h.submit();
+  const posted = h.requests.find(r => r.path.endsWith('/config'))!.body.config;
+  assert.equal(Object.hasOwn(posted, 'videoSampling'), false);
+  assert.equal(h.field('videoSamplingMode').disabled, true);
+  assert.equal(h.element('saveState').textContent, '设置已生效');
+});
+
+test('uniform video defaults target fifteen frames while preserving the original visual and screen budgets', async t => {
+  const initial = videoSamplingState(), h = await page(initial); t.after(() => h.close());
+  assert.equal(h.element('videoSamplingOptions').hidden, false);
+  assert.equal(h.field('videoSamplingMode').value, 'smart'); assert.equal(h.field('videoMaxFrames').value, '');
+  assert.equal(h.field('videoIntervalSeconds').value, '2'); assert.equal(h.field('videoSegmentSeconds').value, '30');
+  assert.equal(h.element('save').disabled, true);
+  assert.match(h.element('videoSamplingCurrent').textContent, /智能选帧.*最多 8 帧.*30 秒/);
+  await h.edit('videoSamplingMode', 'uniform');
+  assert.match(h.element('videoSamplingHelp').textContent, /30 秒.*约 15 帧.*均匀覆盖整段.*后半段/);
+  assert.match(h.element('videoMaxFramesHelp').textContent, /默认最多 30 帧/);
+  assert.match(h.element('videoSamplingCurrent').textContent, /智能选帧/, 'an unsaved video choice is not active');
+  assert.match(h.element('videoSamplingChange').textContent, /未保存/);
+  assert.equal(h.field('visualMaxFrames').value, '8'); assert.equal(h.field('visualSampleFps').value, '2');
+  assert.equal(h.field('screenSeconds').value, '10');
+  await h.submit();
+  const posted = h.requests.find(r => r.path.endsWith('/config'))!.body.config;
+  assert.deepEqual(posted.videoSampling, { mode: 'uniform', intervalSeconds: 2, segmentSeconds: 30 });
+  assert.equal(Object.hasOwn(posted.videoSampling, 'maxFrames'), false);
+  assert.deepEqual(posted.visual, initial.visualDefaults);
+  assert.deepEqual(posted.screen, initial.screenDefaults); assert.deepEqual(posted.audio, initial.config.audio);
+  assert.match(h.element('videoSamplingCurrent').textContent, /均匀采样.*2 秒一帧.*最多 30 帧.*30 秒/);
+  assert.equal(h.element('videoSamplingChange').textContent, ''); assert.equal(h.element('saveState').textContent, '设置已生效');
+  assert.ok(h.requests.every(r => ['/plugins/vision/state', '/plugins/vision/config'].includes(r.path)));
+});
+
+test('video frame caps offer every integer from two to thirty and confirm custom choices after saving and applying', async t => {
+  const initial = videoSamplingState();
+  initial.config.videoSampling = { mode: 'uniform', maxFrames: 12, intervalSeconds: 0.5, segmentSeconds: 60 };
+  initial.status.videoSampling = { ...initial.config.videoSampling };
+  const h = await page(initial); t.after(() => h.close());
+  assert.equal(h.field('videoMaxFrames').value, '12');
+  const choices = h.field('videoMaxFrames').options.map(option => option.value);
+  assert.deepEqual(choices.slice(0, 4), ['', '8', '15', '30'], 'mode default and quick choices remain first');
+  assert.deepEqual(choices.filter(Boolean).map(Number).sort((a, b) => a - b), Array.from({ length: 29 }, (_, i) => i + 2));
+  for (const cap of ['2', '6', '15', '30']) {
+    await h.edit('videoMaxFrames', cap); await h.edit('videoIntervalSeconds', '1'); await h.submit();
+    assert.deepEqual(h.requests.filter(r => r.path.endsWith('/config')).at(-1)!.body.config.videoSampling,
+      { mode: 'uniform', maxFrames: Number(cap), intervalSeconds: 1, segmentSeconds: 60 });
+    assert.equal(h.requests.at(-1)!.path, '/plugins/vision/state', 'saved choice is read back from the service');
+    assert.equal(h.field('videoMaxFrames').value, cap);
+    assert.equal(h.state.config.videoSampling.maxFrames, Number(cap));
+    assert.equal(h.state.status.videoSampling.maxFrames, Number(cap));
+    assert.match(h.element('videoSamplingCurrent').textContent, new RegExp('均匀采样.*最多 ' + cap + ' 帧'));
+    assert.equal(h.element('saveState').textContent, '设置已生效');
+    assert.match(h.element('videoSamplingHelp').textContent, new RegExp('60 秒.*约 ' + cap + ' 帧.*覆盖整段'));
+  }
+  await h.edit('videoMaxFrames', ''); await h.edit('videoSamplingMode', 'smart'); await h.submit();
+  const last = h.requests.filter(r => r.path.endsWith('/config')).at(-1)!.body.config;
+  assert.deepEqual(last.videoSampling, { mode: 'smart', intervalSeconds: 1, segmentSeconds: 60 });
+  assert.match(h.element('videoSamplingCurrent').textContent, /智能选帧.*最多 8 帧.*60 秒/);
+  assert.equal(h.field('videoIntervalSeconds').value, '1', 'switching modes retains the uniform interval');
+});
+
+test('video drafts survive polling and conflicts, and failed application remains distinct from runtime sampling', async t => {
+  const h = await page(videoSamplingState()); t.after(() => h.close());
+  await h.edit('videoSamplingMode', 'uniform'); await h.edit('videoMaxFrames', '30'); await h.edit('videoSegmentSeconds', '60');
+  h.state.status.videoSampling = { mode: 'smart', maxFrames: 15, intervalSeconds: 2, segmentSeconds: 30 };
+  await h.poll();
+  assert.equal(h.field('videoSamplingMode').value, 'uniform'); assert.equal(h.field('videoMaxFrames').value, '30');
+  assert.equal(h.field('videoSegmentSeconds').value, '60');
+  assert.match(h.element('videoSamplingCurrent').textContent, /智能选帧.*15 帧.*30 秒/);
+  h.controls.failApply = true; await h.submit();
+  assert.match(h.element('videoSamplingChange').textContent, /生效失败/);
+  assert.match(h.element('videoSamplingCurrent').textContent, /智能选帧/, 'saved settings must not replace the old running state on failure');
+  assert.equal(h.field('videoSegmentSeconds').value, '60');
+  h.controls.failApply = false; await h.apply();
+  assert.match(h.element('videoSamplingCurrent').textContent, /均匀采样.*30 帧.*60 秒/);
+  assert.equal(h.element('saveState').textContent, '设置已生效');
+  await h.edit('videoIntervalSeconds', '0.5'); h.state.revision = 'concurrent-video-change'; await h.submit();
+  assert.equal(h.field('videoIntervalSeconds').value, '0.5'); assert.match(h.element('saveError').textContent, /设置已被修改/);
+  assert.match(h.element('videoSamplingChange').textContent, /未保存/);
 });

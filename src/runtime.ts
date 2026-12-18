@@ -11,10 +11,11 @@ import type { AudioEngine } from './audio-engine.ts';
 import type { LocalVision } from './local-vision.ts';
 import { localVisionDefaults } from './local-vision.ts';
 import { ScreenCapture, screenDefaults, type ScreenInput } from './screen.ts';
-import { VERSION, MiB, identity, reference, object, fail, safeError, VisionError, visualDefaults,
+import { VERSION, MiB, identity, reference, object, fail, safeError, VisionError, visualDefaults, videoSamplingDefaults,
   type Config, type VisionService, type CallOptions, type PrepareInput, type UnderstandInput, type UnderstoodMedia, type PreparedImage } from './types.ts';
 
 export class Vision implements VisionService {
+  readonly supportsMaxImages = true as const;
   config: Config;
   store: MediaStore;
   controller = new AbortController();
@@ -57,7 +58,7 @@ export class Vision implements VisionService {
         : this.mainModelViewing ? '可通过 vision_view 将图片和视频采样画面交给当前主模型。' : '媒体准备服务可用；主模型查看等待宿主公开多模态工具接口。',
       supported: ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/webm', ...audioMimes],
       audiovisualServiceVersion: '1.0.0', audio: this.audio?.status() ?? { unavailable: true, ...this.audioInitializationError },
-      visual: { ...visualDefaults, ...this.config.visual }, screen: this.screen.status(),
+      visual: { ...visualDefaults, ...this.config.visual }, videoSampling: { ...videoSamplingDefaults, ...this.config.videoSampling }, screen: this.screen.status(),
       videoDecoder: this.decoder.ready ? 'bundled' : 'unavailable', decoder: this.decoder.status(), ...this.store.summary(), activeOperations: this.pending.size,
       ttlSeconds: this.config.ttlSeconds, maxMediaMiB: this.config.maxMediaMiB,
       maxTotalMiB: this.config.maxTotalMiB, cleanupFailed: this.cleanupFailed };
@@ -103,7 +104,7 @@ export class Vision implements VisionService {
     return this.operation(async signal => {
       const o = object(input);
       const session = identity(o.sessionId), ref = reference(o.mediaRef);
-      return this.store.use(session, ref, signal, entry => prepareMedia(entry, input, this.decoder, signal, this.config.visual));
+      return this.store.use(session, ref, signal, entry => prepareMedia(entry, input, this.decoder, signal, this.config.visual, this.config.videoSampling));
     }, options);
   }
   understand(input: UnderstandInput, options?: CallOptions): Promise<UnderstoodMedia> {
@@ -117,11 +118,12 @@ export class Vision implements VisionService {
         const tasks: AudioTask[] = [...new Set(input.audio ?? (entry.info.hasAudio && input.atSeconds === undefined ? ['speech' as const] : []))];
         if (tasks.length && input.atSeconds !== undefined) fail('invalid_input', '听声音请指定时间段；单帧补看不同时听声音。');
         if (!visual && !tasks.length) fail('invalid_input', '至少选择画面或一种声音分析。');
-        const range = tasks.length && entry.info.hasAudio ? audioRange(entry.info, input) : null;
+        const range = tasks.length && entry.info.hasAudio ? audioRange(entry.info, input,
+          entry.info.kind === 'video' ? this.config.videoSampling?.segmentSeconds ?? videoSamplingDefaults.segmentSeconds : 30) : null;
         const result: UnderstoodMedia = { mediaRef: ref, info: { ...entry.info }, status: 'completed',
           audio: { status: tasks.length ? 'no_audio' : 'not_requested', coverage: range, tasks: [] } };
         if (visual) {
-          try { result.visual = await prepareMedia(entry, input, this.decoder, signal, this.config.visual); }
+          try { result.visual = await prepareMedia(entry, input, this.decoder, signal, this.config.visual, this.config.videoSampling); }
           catch (error) { signal.throwIfAborted(); result.visualError = safeError(error); }
         }
         if (range) {

@@ -23,7 +23,7 @@ export function visualContent(result: PreparedMedia): ToolContentPart[] {
 export function registerViewTool(ctx: Context, app: Vision, scope?: VisualToolScope): boolean {
   return registerVisualTool<ViewInput>(ctx, app, {
     name: 'vision_view', danger: 'safe',
-    description: '直接查看其他插件交给当前会话的图片或视频引用。画面按用户设置由主模型直接查看或本地 Ollama 生成文字描述。只传 mediaRef，不传 URL、文件路径、base64 或会话 ID。视频默认查看前30秒，可用 fromSeconds/toSeconds 分段（最多60秒），或 atSeconds 指定时刻补看；不能把采样说成看过每帧，当前不含音频。detail=detail 可看高清细节，crop 可指定0–1比例区域，layout=sheet 可查看带编号和时间的拼图。引用过期请让来源插件重新取得媒体。',
+    description: '直接查看其他插件交给当前会话的图片或视频引用。画面按用户设置由主模型直接查看或本地 Ollama 生成文字描述。只传 mediaRef，不传 URL、文件路径、base64 或会话 ID。视频时长和采样跟随设置（初始每段30秒），可用 fromSeconds/toSeconds 分段（最多60秒），或 atSeconds 指定时刻补看；不能把采样说成看过每帧，当前不含音频。detail=detail 可看高清细节，crop 可指定0–1比例区域，layout=sheet 可查看带编号和时间的拼图。引用过期请让来源插件重新取得媒体。',
     schema: {
       type: 'object', additionalProperties: false, required: ['mediaRef'], properties: {
       mediaRef: { type: 'string', description: '来源插件返回的本会话短期视觉引用' },
@@ -34,7 +34,10 @@ export function registerViewTool(ctx: Context, app: Vision, scope?: VisualToolSc
       detail: { type: 'string', enum: ['overview', 'detail'] },
       layout: { type: 'string', enum: ['frames', 'sheet'] },
       focus: { type: 'string', enum: ['whole', 'auto'], description: 'whole 保留全景；auto 在动态媒体有可靠变化区域时追加细节，全景仍保留。手动 crop 优先。' },
-      maxFrames: { type: 'integer', minimum: 2, maximum: 8, description: '本次画面预算，自动细节也计入；始终兼顾时间段首尾。' },
+      maxFrames: { type: 'integer', minimum: 2, maximum: 30, description: '本次视频画面预算，最多30帧；动图仍最多8帧。自动细节也计入。省略采用设置。' },
+      sampling: { type: 'string', enum: ['smart', 'uniform'], description: '视频智能选帧或按时间均匀采样；省略采用设置。' },
+      sampleIntervalSeconds: { type: 'number', minimum: 0.25, maximum: 60, description: '均匀采样的目标间隔秒数；达到帧数上限时均匀覆盖完整区间。' },
+      maxImages: { type: 'integer', minimum: 1, maximum: 16, description: '输出图片数量上限，默认8；超出时拼图保留所有采样帧与时间映射。' },
       sampleFps: { type: 'number', enum: [1, 2, 4, 6], description: '每秒检查画面次数，密度越高处理越多；不保证捕获所有瞬间。' },
       crop: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' }, width: { type: 'number' }, height: { type: 'number' } }, required: ['x', 'y', 'width', 'height'], additionalProperties: false },
       },
@@ -49,6 +52,8 @@ export function registerViewTool(ctx: Context, app: Vision, scope?: VisualToolSc
           atSeconds: o.atSeconds as number | undefined, detail: o.detail as PrepareInput['detail'],
           layout: o.layout as PrepareInput['layout'], crop: o.crop as PrepareInput['crop'],
           focus: o.focus as PrepareInput['focus'], maxFrames: o.maxFrames as number | undefined, sampleFps: o.sampleFps as PrepareInput['sampleFps'],
+          sampling: o.sampling as PrepareInput['sampling'], sampleIntervalSeconds: o.sampleIntervalSeconds as number | undefined,
+          maxImages: o.maxImages as number | undefined,
         }, { signal: session.signal });
         const presented = await presentVisual(app, result, question, () => visualContent(result), { signal: session.signal }, identity(session.id));
         return { content: presented.content, receipt: { action: 'prepare_visual_input', outcome: presented.truncated ? 'partial' : 'prepared',

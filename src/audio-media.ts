@@ -36,11 +36,11 @@ export async function inspectAudio(path: string, mime: string, decoder: BundledD
     fail('unsupported_media', '音轨采样率或声道数不受支持。');
   return { kind: 'audio', mime, width: 0, height: 0, durationSeconds: duration, frameCount: null, hasAudio: true, timing: 'container' };
 }
-export function audioRange(info: MediaInfo, input: { fromSeconds?: number; toSeconds?: number }) {
+export function audioRange(info: MediaInfo, input: { fromSeconds?: number; toSeconds?: number }, defaultSeconds = 30) {
   const duration = info.durationSeconds;
   if (duration === null || !info.hasAudio) fail('no_audio', '该媒体没有音轨。');
   const from = numberIn(input.fromSeconds ?? 0, 0, duration, '开始时间');
-  const to = numberIn(input.toSeconds ?? Math.min(duration, from + 30), 0, duration, '结束时间');
+  const to = numberIn(input.toSeconds ?? Math.min(duration, from + numberIn(defaultSeconds, 1, 60, '默认分析时长')), 0, duration, '结束时间');
   if (to <= from || to - from > 60) fail('invalid_input', '每次听取范围必须大于零且不超过 60 秒。');
   return { fromSeconds: from, toSeconds: to, nextFromSeconds: to < duration ? to : null };
 }

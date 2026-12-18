@@ -181,12 +181,53 @@ test('remote aliases and missing vision capability stop after metadata inspectio
 
 test('invalid questions, image counts, encoded pixels and metadata fail before model requests', async t => {
   const f = await mock(t), app = engine(t, f.connection), image = await picture();
-  for (const images of [[], Array(9).fill(image), [{ ...image, mime: 'image/png' }], [{ ...image, base64: 'not base64' }],
+  for (const images of [[], Array(17).fill(image), [{ ...image, mime: 'image/png' }], [{ ...image, base64: 'not base64' }],
     [{ ...image, base64: Buffer.from('not a jpeg').toString('base64') }], [{ ...image, width: Number.NaN }],
     [{ ...image, frames: [] }], [{ ...image, frames: [{ ...image.frames[0], atSeconds: Number.NaN }] }]])
     await assert.rejects(app.describe(images as PreparedImage[], undefined, signal()), expectCode('local_vision_input'));
   await assert.rejects(app.describe([image], 'x'.repeat(1001), signal()), expectCode('local_vision_input'));
   await assert.rejects(app.describe([image], 7 as any, signal()), expectCode('local_vision_input'));
+  assert.equal(f.requests.length, 0);
+});
+
+test('a single contact sheet preserves all 30 temporal mappings in one local inference', async t => {
+  const f = await mock(t), app = engine(t, f.connection);
+  const bytes = await sharp({ create: { width: 320, height: 60, channels: 3, background: '#dd2233' } }).jpeg().toBuffer();
+  const sheet: PreparedImage = { mime: 'image/jpeg', base64: bytes.toString('base64'), width: 320, height: 60,
+    frames: Array.from({ length: 30 }, (_, i) => ({ index: i + 1, atSeconds: i * 2 + 1, reason: 'uniform', role: 'overview',
+      rect: { x: (i % 10) * 32, y: Math.floor(i / 10) * 20, width: 32, height: 20 } })) };
+  const result = await app.describe([sheet], '描述整段视频的变化。', signal());
+  assert.equal(result.images, 1); assert.equal(result.text, goodChat.message.content);
+  assert.deepEqual(f.requests.map(request => request.path), ['/api/show', '/api/chat']);
+  const user = f.requests[1].body.messages.find((message: any) => message.role === 'user');
+  assert.deepEqual(user.images, [sheet.base64]);
+  const metadata = JSON.parse(user.content.slice(user.content.indexOf('\n') + 1));
+  assert.equal(metadata.images.length, 1); assert.equal(metadata.images[0].frames.length, 30);
+  assert.deepEqual(metadata.images[0].frames, sheet.frames.map(({ reason: _reason, ...frame }) => frame));
+  assert.equal(metadata.images[0].frames.at(-1).atSeconds, 59);
+});
+
+test('16 output images are submitted together in one local inference without dropping later frames', async t => {
+  const f = await mock(t), app = engine(t, f.connection);
+  const images = await Promise.all(Array.from({ length: 16 }, async (_, i) => {
+    const image = await picture(i * 2 + 1); image.frames[0].index = i + 1; return image;
+  }));
+  const result = await app.describe(images, undefined, signal());
+  assert.equal(result.images, 16);
+  assert.deepEqual(f.requests.map(request => request.path), ['/api/show', '/api/chat']);
+  const user = f.requests[1].body.messages.find((message: any) => message.role === 'user');
+  assert.deepEqual(user.images, images.map(image => image.base64));
+  const metadata = JSON.parse(user.content.slice(user.content.indexOf('\n') + 1));
+  assert.equal(metadata.images.length, 16);
+  assert.deepEqual(metadata.images.flatMap((image: any) => image.frames.map((frame: any) => frame.index)),
+    Array.from({ length: 16 }, (_, i) => i + 1));
+  assert.equal(metadata.images.at(-1).frames[0].atSeconds, 31);
+});
+
+test('more than 30 total frame mappings are rejected even when each image is individually within bounds', async t => {
+  const f = await mock(t), app = engine(t, f.connection), image = await picture();
+  const sheet = { ...image, frames: Array.from({ length: 16 }, (_, i) => ({ ...image.frames[0], index: i + 1, atSeconds: i })) };
+  await assert.rejects(app.describe([sheet, sheet], undefined, signal()), expectCode('local_vision_input'));
   assert.equal(f.requests.length, 0);
 });
 

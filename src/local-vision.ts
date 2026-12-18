@@ -4,7 +4,7 @@
  */
 import type { ModelConnection } from 'whalelife';
 import { Agent, fetch, type Response } from 'undici';
-import { fail, VisionError, type PreparedImage } from './types.ts';
+import { fail, VisionError, MAX_VIDEO_FRAMES, type PreparedImage } from './types.ts';
 
 export type LocalVisionSettings = { backend: 'main' | 'ollama'; modelId: string; maxTokens: number; source?: 'connection' | 'managed' };
 export const localVisionDefaults: LocalVisionSettings = { backend: 'main', modelId: '', maxTokens: 512 };
@@ -59,8 +59,8 @@ function positiveInteger(value: unknown): value is number { return typeof value 
 function preparedInput(images: PreparedImage[], question: string | undefined) {
   if (question !== undefined && (typeof question !== 'string' || question.length > 1000 || /\x00/.test(question)))
     fail('local_vision_input', '视觉问题不得超过 1000 字符。');
-  if (!Array.isArray(images) || images.length < 1 || images.length > 8) fail('local_vision_input', '本地视觉每次需要 1–8 张已准备的图片。');
-  let total = 0;
+  if (!Array.isArray(images) || images.length < 1 || images.length > 16) fail('local_vision_input', '本地视觉每次需要 1–16 张已准备的图片。');
+  let total = 0, frameCount = 0;
   const encoded: string[] = [], metadata: Record<string, unknown>[] = [];
   for (const [i, image] of images.entries()) {
     if (!image || image.mime !== 'image/jpeg' || typeof image.base64 !== 'string' || image.base64.length > Math.ceil(4 * MiB / 3) * 4
@@ -72,10 +72,12 @@ function preparedInput(images: PreparedImage[], question: string | undefined) {
     total += bytes.length;
     if (total > 8 * MiB) fail('local_vision_input', '本地视觉图片总量不得超过 8 MiB。');
     if (!positiveInteger(image.width) || !positiveInteger(image.height) || image.width > 16384 || image.height > 16384
-      || !Array.isArray(image.frames) || !image.frames.length || image.frames.length > 8)
+      || !Array.isArray(image.frames) || !image.frames.length || image.frames.length > MAX_VIDEO_FRAMES)
       fail('local_vision_input', '本地视觉图片尺寸或时间标记无效。');
+    frameCount += image.frames.length;
+    if (frameCount > MAX_VIDEO_FRAMES) fail('local_vision_input', '本地视觉采样画面总数超过 30 帧。');
     const frames = image.frames.map(frame => {
-      if (!frame || !positiveInteger(frame.index) || frame.index > 8 || (frame.atSeconds !== null && (!finite(frame.atSeconds) || frame.atSeconds < 0))
+      if (!frame || !positiveInteger(frame.index) || frame.index > MAX_VIDEO_FRAMES || (frame.atSeconds !== null && (!finite(frame.atSeconds) || frame.atSeconds < 0))
         || !frame.rect || ![frame.rect.x, frame.rect.y, frame.rect.width, frame.rect.height].every(finite)
         || frame.rect.x < 0 || frame.rect.y < 0 || frame.rect.width <= 0 || frame.rect.height <= 0
         || frame.rect.x + frame.rect.width > image.width || frame.rect.y + frame.rect.height > image.height)

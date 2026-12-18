@@ -6,7 +6,7 @@ import type { Context, PluginHandler } from 'whalelife';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { Vision } from './runtime.ts';
-import { configOf, defaults, visualDefaults, fail, safeError, VERSION, object, type Config, type VisionService } from './types.ts';
+import { configOf, defaults, visualDefaults, videoSamplingDefaults, fail, safeError, VERSION, object, type Config, type VisionService } from './types.ts';
 import { screenDefaults } from './screen.ts';
 import { registerScreenTool } from './screen-tool.ts';
 import { audioDefaults } from './audio-types.ts';
@@ -99,6 +99,7 @@ export async function apply(ctx: Context) {
     return app!;
   };
   const service: VisionService = {
+    supportsMaxImages: true,
     status,
     offerMedia: (input, options) => ready().offerMedia(input, options),
     describe: (input, options) => ready().describe(input, options),
@@ -121,7 +122,7 @@ export async function apply(ctx: Context) {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     let models: { id: string; name: string; type: string }[] = [];
     try { models = ctx.models.list().map(m => ({ id: m.id, name: m.name, type: m.type })); } catch { /* No selected connection is probed here. */ }
-    res.end(JSON.stringify({ status: status(), config, audioDefaults, visualDefaults, screenDefaults, localVisionDefaults, models,
+    res.end(JSON.stringify({ status: status(), config, audioDefaults, visualDefaults, videoSamplingDefaults, screenDefaults, localVisionDefaults, models,
       pendingReload, revision: revision(), applySupported: true, applying, appliedRevision, applyError, ollamaSetup: ollama.status() }));
   }));
   ctx.web.api('/plugins/vision/config', wrap(async (req, res, { signal }) => {
@@ -140,6 +141,7 @@ export async function apply(ctx: Context) {
       const next = configOf({ ...incoming,
         ...(incoming.audio === undefined && config.audio ? { audio: config.audio } : {}),
         ...(incoming.visual === undefined && config.visual ? { visual: config.visual } : {}),
+        ...(incoming.videoSampling === undefined && config.videoSampling ? { videoSampling: config.videoSampling } : {}),
         ...(incoming.screen === undefined && config.screen ? { screen: config.screen } : {}),
         ...(incoming.visualUnderstanding === undefined && config.visualUnderstanding ? { visualUnderstanding: config.visualUnderstanding } : {}),
       });

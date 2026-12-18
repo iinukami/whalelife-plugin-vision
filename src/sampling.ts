@@ -4,6 +4,15 @@
  */
 /** Independent sampler: scene change + accumulated motion + temporal floor. */
 export type Sample = { atSeconds: number; reason: 'first' | 'cut' | 'motion' | 'floor' | 'last'; score: number };
+/** One midpoint per equal time bucket; a capped budget still spans the whole segment. */
+export function uniformSamples(from: number, to: number, interval: number, maxFrames: number) {
+  if (![from, to, interval].every(Number.isFinite) || from < 0 || to <= from || interval < .25 || interval > 60
+    || !Number.isInteger(maxFrames) || maxFrames < 1 || maxFrames > 30) throw new Error('Invalid uniform sampling input');
+  const wanted = Math.max(1, Math.floor((to - from) / interval + .5)), count = Math.min(maxFrames, wanted);
+  const actualInterval = (to - from) / count;
+  return { samples: Array.from({ length: count }, (_, i) => ({ atSeconds: from + (i + .5) * actualInterval,
+    reason: 'uniform' as const, score: 0 })), omittedCandidates: wanted - count, intervalSeconds: actualInterval };
+}
 export function difference(a: Uint8Array, b: Uint8Array): number {
   if (a.length !== b.length || !a.length) throw new Error('Invalid sampling grid');
   let sum = 0;

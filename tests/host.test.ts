@@ -53,6 +53,7 @@ for (const baseline of ['current', '213b52b']) test(`packaged plugin on ${baseli
     let binding;
     if (typeof ctx.optional === 'function') ctx.optional('vision', next => { binding = next; });
     ctx.provide('mock-source', { ping() { return 'source text works'; }, available() { return !!binding; },
+      supportsMaxImages() { return binding?.service.supportsMaxImages === true; },
       async chat() { const sessionId = await ctx.sessions.create('Synthetic isolated chat'); return ctx.sessions.run({sessionId, text: 'synthetic isolated text request', persona: 'a', permission: 'full'}); },
       newSession() { return ctx.sessions.create('Synthetic vision session'); },
       view(sessionId) { return ctx.sessions.run({sessionId, text: 'synthetic vision request', persona: 'a', permission: 'full'}); },
@@ -94,7 +95,9 @@ for (const baseline of ['current', '213b52b']) test(`packaged plugin on ${baseli
   assert.equal(state.status.visual.detail, 'auto');
   if (native) assert.deepEqual(app.tools.list().find((x: any) => x.function.name === 'vision_view').function.parameters.required, ['mediaRef']);
   const svc = app.runtime.services.get('vision').value;
+  assert.equal(svc.supportsMaxImages, true, 'output image budget capability survives the public service proxy');
   const sourceSvc = app.runtime.services.get('mock-source').value;
+  if (baseline === 'current') assert.equal(await sourceSvc.supportsMaxImages(), true);
   assert.equal(await sourceSvc.ping(), 'source text works');
   const bytes = await png();
   const input = { sessionId: await sourceSvc.newSession(), mime: 'image/png', base64: bytes.toString('base64') };
@@ -139,7 +142,8 @@ for (const baseline of ['current', '213b52b']) test(`packaged plugin on ${baseli
   }
   const visualConfig = { ...state.visualDefaults, detail: 'detail', focus: 'auto', maxFrames: 4, sampleFps: 4 };
   const screenConfig = { ...state.screenDefaults, enabled: true, target: 'screen', seconds: 5 };
-  const saved = await post({ revision: state.revision, config: { ...state.config, ttlSeconds: 60, visual: visualConfig, screen: screenConfig } });
+  const videoConfig = { mode: 'uniform', maxFrames: 30, intervalSeconds: 2, segmentSeconds: 60 };
+  const saved = await post({ revision: state.revision, config: { ...state.config, ttlSeconds: 60, visual: visualConfig, screen: screenConfig, videoSampling: videoConfig } });
   assert.equal(saved.status, 200, await saved.text());
   const conflict = await post({ revision: state.revision, config: state.config });
   assert.equal(conflict.status, 400); assert.equal((await conflict.json() as any).code, 'conflict');
@@ -153,6 +157,7 @@ for (const baseline of ['current', '213b52b']) test(`packaged plugin on ${baseli
   state = await (await get('state')).json();
   assert.deepEqual(state.config.visual, visualConfig, 'old settings clients preserve visual preferences');
   assert.deepEqual(state.config.screen, screenConfig, 'old settings clients preserve screen preferences');
+  assert.deepEqual(state.config.videoSampling, videoConfig, 'old settings clients preserve video sampling preferences');
   await app.runtime.action('vision', 'stop');
   assert.equal(await sourceSvc.ping(), 'source text works');
   assert.equal(app.runtime.records.get('mock-source').status, 'active');

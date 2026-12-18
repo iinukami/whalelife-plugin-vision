@@ -21,14 +21,17 @@ export function understandingContent(result: UnderstoodMedia, presented?: ToolCo
 export function registerUnderstandTool(ctx: Context, app: Vision, scope?: VisualToolScope): boolean {
   return registerVisualTool<Omit<UnderstandInput, 'sessionId'> & { question?: string }>(ctx, app, {
     name: 'media_understand', danger: 'safe',
-    description: '理解当前会话的图片、视频或音频引用。视频一次取得同一时间段的画面与语音，默认从开头看听30秒、单段最多60秒，按任务自主继续或补听。默认只转写 speech；需要环境声、音乐听感时选 sound（预设云端），音乐专项可选 rhythm/melody/chords/structure，不必每次全跑。visual=false 可只听；audio=[] 可只看。图片默认只看。只接收 mediaRef，不传URL、文件路径、base64、后端或会话ID。后端由用户按用途配置，不自动替换；partial/failed必须说明实际缺失部分。单帧 atSeconds 用于补看，不与听声音同用。',
+    description: '理解当前会话的图片、视频或音频引用。视频一次取得同一时间段的画面与语音，默认时长和采样跟随视听设置（初始从开头看听30秒）、单段最多60秒，按任务自主继续或补听。默认只转写 speech；需要环境声、音乐听感时选 sound（预设云端），音乐专项可选 rhythm/melody/chords/structure，不必每次全跑。visual=false 可只听；audio=[] 可只看。图片默认只看。只接收 mediaRef，不传URL、文件路径、base64、后端或会话ID。后端由用户按用途配置，不自动替换；partial/failed必须说明实际缺失部分。单帧 atSeconds 用于补看，不与听声音同用。',
     schema: { type: 'object', additionalProperties: false, required: ['mediaRef'], properties: {
       mediaRef: { type: 'string' }, fromSeconds: { type: 'number' }, toSeconds: { type: 'number' }, atSeconds: { type: 'number' },
       question: { type: 'string', maxLength: 1000, description: '想从画面确认的问题；供本地视觉模型定向描述。' },
       visual: { type: 'boolean' }, audio: { type: 'array', items: { type: 'string', enum: audioTasks }, maxItems: 6 },
       detail: { type: 'string', enum: ['overview', 'detail'] }, layout: { type: 'string', enum: ['frames', 'sheet'] },
       focus: { type: 'string', enum: ['whole', 'auto'], description: 'auto 为动态画面追加可靠变化区域的细节，仍保留全景；手动裁剪优先。' },
-      maxFrames: { type: 'integer', minimum: 2, maximum: 8 }, sampleFps: { type: 'number', enum: [1, 2, 4, 6] },
+      maxFrames: { type: 'integer', minimum: 2, maximum: 30 }, sampleFps: { type: 'number', enum: [1, 2, 4, 6] },
+      sampling: { type: 'string', enum: ['smart', 'uniform'] },
+      sampleIntervalSeconds: { type: 'number', minimum: 0.25, maximum: 60 },
+      maxImages: { type: 'integer', minimum: 1, maximum: 16, description: '输出图片数量上限，默认8；分组拼图保留全部选中帧，声音仍只分析同一段一次。' },
       crop: { type: 'object', additionalProperties: false, required: ['x', 'y', 'width', 'height'],
         properties: { x: { type: 'number' }, y: { type: 'number' }, width: { type: 'number' }, height: { type: 'number' } } },
     } },
@@ -42,7 +45,8 @@ export function registerUnderstandTool(ctx: Context, app: Vision, scope?: Visual
           audio: o.audio as UnderstandInput['audio'], detail: o.detail as UnderstandInput['detail'],
           layout: o.layout as UnderstandInput['layout'], crop: o.crop as UnderstandInput['crop'],
           focus: o.focus as UnderstandInput['focus'], maxFrames: o.maxFrames as number | undefined,
-          sampleFps: o.sampleFps as UnderstandInput['sampleFps'] }, { signal: session.signal });
+          sampleFps: o.sampleFps as UnderstandInput['sampleFps'], sampling: o.sampling as UnderstandInput['sampling'],
+          sampleIntervalSeconds: o.sampleIntervalSeconds as number | undefined, maxImages: o.maxImages as number | undefined }, { signal: session.signal });
         let presented: Awaited<ReturnType<typeof presentVisual>> | undefined;
         if (result.visual) {
           try {

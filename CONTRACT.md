@@ -1,6 +1,6 @@
 # vision 服务契约
 
-插件版本 0.5.0，插件 ID 保持 `vision`。原有视觉服务版本 `1.0.0` 和视听扩展 `audiovisualApiVersion:"1.0.0"` 继续兼容。公开类型见 `src/types.ts` 与 `src/audio-types.ts`。旧 `prepare()` / `vision_view` 不包含声音，保留 `audioIncluded:false`。
+插件版本 0.6.0，插件 ID 保持 `vision`。原有视觉服务版本 `1.0.0` 和视听扩展 `audiovisualApiVersion:"1.0.0"` 继续兼容。公开类型见 `src/types.ts` 与 `src/audio-types.ts`。旧 `prepare()` / `vision_view` 不包含声音，保留 `audioIncluded:false`。
 
 ## 依赖、授权和来源
 
@@ -25,11 +25,11 @@
 
 `PrepareInput` 包含 `sessionId`、`mediaRef`，以及可选 `fromSeconds`、`toSeconds`、`atSeconds`、`detail`、`layout`、`crop`。`detail` 为 `overview|detail`，`layout` 为 `frames|sheet`，默认概览独立图片。裁剪 x/y/width/height 使用转正画面的 0–1 比例，不能越界。
 
-时间段为 `[fromSeconds,toSeconds)`；默认从 0 起处理最多 30 秒，单次最大 60 秒，不越过结尾。`atSeconds` 与时间段互斥，且早于结尾；静态图不接受时间参数。图片返回实际尺寸、编号、采样时间及拼图区域。`coverage` 记录范围、下一段、采样网格及省略数，`timelineComplete:false`；采样位置不能当作逐帧精确事件时间。GIF/WebP 按帧延时选帧，缺失延时时声明估算。
+时间段为 `[fromSeconds,toSeconds)`；默认从 0 起处理，视频采用下文 `videoSampling.segmentSeconds`（初始 30 秒），纯音频及动图仍为 30 秒，单次最大 60 秒，不越过结尾。`atSeconds` 与时间段互斥，且早于结尾；静态图不接受时间参数。图片返回实际尺寸、编号、采样时间及拼图区域。`coverage` 记录范围、下一段、采样网格及省略数，`timelineComplete:false`；采样位置不能当作逐帧精确事件时间。GIF/WebP 按帧延时选帧，缺失延时时声明估算。
 
 0.3.0 为 `PrepareInput` / `UnderstandInput` 兼容增加可选 `focus:'whole'|'auto'`、`maxFrames:2..8`（整数）、`sampleFps:1|2|4|6`。本次参数优先于 `config.visual`，再沿用旧默认。`config.visual` 可设 `detail:'auto'|'overview'|'detail'`、`layout:'frames'|'sheet'` 及上述三个参数；默认 `auto/frames/whole/8/2`。画质配置 auto 时仍为概览640、atSeconds细看1600；显式 detail 优先。旧配置不自动插入新对象，旧设置客户端缺省 visual/screen 时保留已保存值，旧客户端保存仍需随后应用或重载。
 
-自动聚焦只分析当前媒体所选范围，不读取旧画面。存在可靠持续变化区域、且预算允许时追加一张原比例细节图，首尾全景仍保留。`PreparedMedia.focus` 可选，含 `{mode,applied,reason}`；`images[].frames[]` 可选增加 `role:'overview'|'focus'`、原画归一化 `crop`。局部图保留来源时刻，`PreparedMedia.crop` 仍只表示显式裁剪；手动裁剪优先。画面预算包括全景和附加细节，拼图中的每个画面也计入；静态、单时刻、不可靠变化及预算不足不伪造建议。采样间隔返回实际值，快速动作仍可能遗漏。
+自动聚焦只分析当前媒体所选范围，不读取旧画面。存在可靠持续变化区域、且预算允许时追加一张原比例细节图；智能模式保留首尾全景，均匀模式保留覆盖全段的中点采样。`PreparedMedia.focus` 可选，含 `{mode,applied,reason}`；`images[].frames[]` 可选增加 `role:'overview'|'focus'`、原画归一化 `crop`。局部图保留来源时刻，`PreparedMedia.crop` 仍只表示显式裁剪；手动裁剪优先。画面预算包括全景和附加细节，拼图中的每个画面也计入；静态、单时刻、不可靠变化及预算不足不伪造建议。采样间隔返回实际值，快速动作仍可能遗漏。
 
 ## 按需看屏工具
 
@@ -109,11 +109,21 @@
 ## 限制、生命周期与错误
 
 - TTL 默认 1800 秒，可设 30–7200 秒；默认单份 64 MiB、总量 256 MiB，上限分别 64/512 MiB。图片仍限 25 MiB/4000 万像素，动画最多 2000 帧。每会话 16 引用、全局 64，容量满拒绝，不静默淘汰其他媒体。
-- 服务最多 2 个同时调用；旧操作最多 120 秒，视听理解最多 240 秒，单次解码 30 秒，本地识别 180 秒，本地音乐 45 秒。输出有独立容量限制，插件单次图片最多 8 张/8 MiB，单张不超过 2 MiB；宿主当前单图 4 MiB、每轮累计 16 张/16 MiB。
+- 服务最多 2 个同时调用；旧操作最多 120 秒，视听理解最多 240 秒，单次解码 30 秒，本地识别 180 秒，本地音乐 45 秒。插件单次图片默认最多 8 张，可用 `maxImages` 指定 1–16 张，总量仍不超过 8 MiB；独立画面最多 2 MiB，拼图最多 4 MiB。宿主当前单图 4 MiB、每轮累计 16 张/16 MiB。
 - 解码仅用插件暂存文件、固定参数和内置程序，无 shell/系统 PATH，禁 stdin、隐藏窗口并限制协议/格式。原始 stderr、路径、凭据、媒体正文和取消原因不回显。旧自定义解码路径忽略。
 - 取消、释放、过期和停用会终止所属子进程/工作线程或丢弃迟到结果，清理自有媒体；重载不恢复引用。启动清理确切自有的遗留媒体和识别片段，遇符号链接/未知内容拒绝危险清理。权重资源不会随单次任务删除。
 - `media_unavailable` 统一覆盖过期、释放、停用及跨会话访问；`busy`/`audio_busy`/`quota` 表示资源限制。输入、解码、模型连接、资源准备、推理和输出错误均用固定安全码区分。部分声音失败可保留画面或其他成功任务。
 - `prepare()` 与 `offerMedia()` 本身不调用模型；`understand()` 只按所选任务和后端运行，可能调用选定云端服务。没有收藏、平台发送或其他平台副作用。
+
+## 视频采样与输出图片预算（0.6.0）
+
+公开服务兼容增加布尔 `supportsMaxImages: true`。消费者须检测标记后再向 prepare/understand 传可选 `maxImages`（整数 1–16）；省略默认最多 8 张。图片仍为原 PreparedImage 结构，超预算以分组拼图保留全部已选择帧，不截掉后半段。每张 JPEG 最多 4 MiB，总计最多 8 MiB；不足以合法返回时明确失败，不暗中减少选中帧。
+
+配置新增可选 `videoSampling: {mode:'smart'|'uniform', maxFrames?:number, intervalSeconds:number, segmentSeconds:number}`。缺省值为 smart、intervalSeconds=2、segmentSeconds=30，maxFrames 不自动插入；smart 沿用 visual.maxFrames，uniform 缺省上限30。显式 maxFrames 为 2–30 整数，intervalSeconds 为 0.25–60 秒，segmentSeconds 为 1–60 整数秒。仅对视频生效，旧 visual.maxFrames 的 2–8 范围及看屏行为不变；旧设置客户端省略整个 videoSampling 对象时保留已保存设置。
+
+PrepareInput/UnderstandInput 兼容新增 `sampling?:'smart'|'uniform'`、`sampleIntervalSeconds?:number`、`maxImages?:number`；视频 maxFrames 放宽到30，其他媒体仍最多8。sampling 与 sampleIntervalSeconds 仅接受视频，向静态图或动图显式传入会返回 invalid_input；maxImages 可用于所有图片输出。调用参数优先于视频配置，再回退旧视觉配置。sampleFps 仍是智能变化检测密度，不能解释为均匀采样间隔。uniform 使用均匀子区间中点，全景目标数量为 round(片段秒数/目标间隔) 后限制在预算内，避免 seek 到媒体结尾无帧；自动聚焦有可靠建议时先从总 maxFrames 预留一帧，再按剩余预算生成至少一张全景，最后附加该细节帧。coverage.sampleIntervalSeconds 返回实际全景间距，selectedTimes 为实际选中请求位置。
+
+显式时间范围和单帧优先；视频默认范围从 fromSeconds（默认0）开始，按 segmentSeconds 截到媒体结尾，单次最多60秒。understand 的画面和该视频声音使用同一默认范围，拼图组数不增加转写次数。纯音频与动图仍采用原30秒默认。frame.index 可能为1–30且跨输出图保持全局编号；各图 frames 列出完整时间、role/crop 和对应 rect，消费者不得自行按8帧截断。原服务及视听扩展版本仍为1.0.0。
 
 ## Ollama 准备与运行管理（0.5.0）
 

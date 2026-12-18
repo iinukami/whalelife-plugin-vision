@@ -44,11 +44,18 @@ export const settingsPage = `<!doctype html><html lang="zh-CN"><meta charset="ut
 <label class="row">多帧布局<select name="visualLayout"><option value="frames">独立画面</option><option value="sheet">拼图概览</option></select></label><p class="field-help" id="visualLayoutHelp"></p>
 <label class="row">观察重点<select name="visualFocus"><option value="whole">全景优先</option><option value="auto">全景 + 自动变化细节</option></select></label><p class="field-help" id="visualFocusHelp"></p>
 <p class="technical current-settings" id="visualCurrent">正在读取当前画面处理设置。</p><p class="hint" id="visualChange"></p>
+</div><div class="section" id="videoSamplingSettings"><h2>视频采样</h2><p class="hint">只调整已有视频的选帧和默认分析时长；不影响静态图片、动画或按需看屏。查看任务明确指定的参数优先。</p><p class="hint" id="videoSamplingUnavailable" hidden>当前运行版本未提供视频采样设置，更新插件后可使用。</p>
+<div id="videoSamplingOptions"><label class="row">选帧方式<select name="videoSamplingMode"><option value="smart">智能选帧（默认）</option><option value="uniform">按时间均匀采样</option></select></label><p class="field-help" id="videoSamplingHelp"></p>
+<label class="row">每段最多取帧数<select name="videoMaxFrames"><option value="">跟随采样方式默认</option><option value="8">最多 8 帧</option><option value="15">最多 15 帧</option><option value="30">最多 30 帧</option></select></label><p class="field-help" id="videoMaxFramesHelp"></p>
+<label class="row">均匀采样间隔（秒）<input name="videoIntervalSeconds" type="number" min="0.25" max="60" step="any" required></label><p class="field-help">均匀采样默认约 2 秒一帧，可设 0.25–60 秒。智能选帧不使用这一间隔，仍按高级设置中的检测密度寻找变化。</p>
+<label class="row">默认分析时长（秒）<input name="videoSegmentSeconds" type="number" min="1" max="60" step="1" required></label><p class="field-help">默认每段 30 秒，可设 1–60 整数秒；视频画面和同时请求的声音分析使用同一段。可以继续查看下一段。</p>
+<p class="hint">采样帧数不等于输出图片张数。超过图片数量上限时，会将选中画面分组拼图，保留各帧编号和时间位置；不会只留下前 8 帧。拼图中的文字与细节可能缩小。</p></div>
+<p class="technical current-settings" id="videoSamplingCurrent">正在读取当前视频采样设置。</p><p class="hint" id="videoSamplingChange"></p>
 </div></div></details>
 <details class="panel" id="screenSettings"><summary>按需看屏<span class="pill" id="screenBadge">默认关闭</span></summary><div class="panel-body">
 <p class="hint panel-note">开启并使设置生效后，AI 可以按需看当前画面，或观察接下来的一段时间。未调用时不采集，不在后台常驻监听。截图按上面的画面理解方式处理：主模型直接看，或由本地 Ollama 描述后仅把文字交给主模型。</p>
 <p class="hint">若主模型在云端，直接看图模式会发送截图，本地描述模式只发送描述文字。本插件不落盘保存看屏截图；普通最终回答及显式开启的宿主诊断输出仍按宿主规则保留，直接看图时诊断可能包含截图等模型输入。</p>
-<p class="hint">看屏使用画质与高级采样设置；多帧布局和自动变化细节只用于已有图片、动画或视频。</p>
+<p class="hint">看屏使用画质与高级采样设置，不使用视频采样设置；多帧布局和自动变化细节只用于已有图片、动画或视频。</p>
 <label class="row">允许按需看屏<select name="screenEnabled"><option value="false">关闭</option><option value="true">开启</option></select></label>
 <div id="screenOptions" hidden><label class="row">默认采集目标<select name="screenTarget"><option value="window">采集开始时的前台窗口</option><option value="screen">主屏幕</option></select></label><p class="field-help" id="screenTargetHelp"></p>
 <label class="row">默认观察时长（秒）<input name="screenSeconds" type="number" min="2" max="60" step="1" required></label><p class="field-help">用于观察后续变化，默认 10 秒，最长 60 秒；查看当前画面不需要等待这一时长。</p></div>
@@ -69,15 +76,15 @@ export const settingsPage = `<!doctype html><html lang="zh-CN"><meta charset="ut
 <details id="downloadSettings" class="section"><summary>下载设置与组件详情</summary><label class="row">资源下载代理<input name="resourceProxyUrl" type="url" maxlength="500" placeholder="留空直连，例如 http://127.0.0.1:7890"></label><p class="field-help">只影响本地语音资源下载，不改变模型连接。支持不含用户名密码的 HTTP/HTTPS 地址；修改后先保存并使设置生效。</p><p id="localDetail" class="technical"></p></details>
 </div></details>
 <details class="panel" id="advanced"><summary>高级设置<span class="pill">通常无需修改</span></summary><div class="panel-body"><div class="section"><h2>画面采样</h2>
-<label class="row">最多选取画面数<input name="visualMaxFrames" type="number" min="2" max="8" step="1" required></label><p class="field-help">每段最多选取 2–8 帧，再按所选布局提供；实际画面更少时不会补足。</p>
-<label class="row">采样密度<select name="visualSampleFps"><option value="1">每秒 1 次</option><option value="2">每秒 2 次（默认）</option><option value="4">每秒 4 次</option><option value="6">每秒 6 次</option></select></label><p class="field-help">提高密度可发现更短的变化，也会增加本机处理量；不等于把所有采样画面发给模型，仍可能遗漏快速动作。</p>
+<label class="row">基础画面上限<input name="visualMaxFrames" type="number" min="2" max="8" step="1" required></label><p class="field-help">保留原有 2–8 帧预算，用于动画、看屏，以及未单独指定帧数的视频智能选帧。视频均匀采样使用上方独立的帧数上限。</p>
+<label class="row">变化检测密度<select name="visualSampleFps"><option value="1">每秒 1 次</option><option value="2">每秒 2 次（默认）</option><option value="4">每秒 4 次</option><option value="6">每秒 6 次</option></select></label><p class="field-help">每秒检查画面变化的次数，用于智能选帧、动画和看屏；与均匀采样的“每隔几秒取一帧”不同。提高密度会增加本机处理量，仍可能遗漏快速动作。</p>
 </div><div class="section" id="localVisionAdvanced" hidden><h2>本地画面描述</h2><label class="row">描述长度上限（tokens）<input name="localVisionMaxTokens" type="number" min="128" max="1024" step="1" required></label><p class="field-help">默认 512，可设 128–1024。限制本地模型生成的描述长度；较短可能遗漏细节，较长会增加处理量与主模型收到的文字。</p>
 </div><div class="section"><h2>临时媒体</h2><p class="hint">控制来源图片与音视频临时文件的保留时间和占用，不影响聊天记忆。媒体按会话隔离，过期或停用后清理。看屏截图不进入此缓存，本插件不落盘保存截图。</p>
 <label class="row">引用有效期（秒）<input name="ttlSeconds" type="number" min="30" max="7200" required></label><p class="field-help">1800 秒为 30 分钟。过期后继续查看，需要重新取得媒体。</p>
 <label class="row">单文件上限（MiB）<input name="maxMediaMiB" type="number" min="1" max="64" required></label><label class="row">总容量上限（MiB）<input name="maxTotalMiB" type="number" min="1" max="512" required></label><p class="field-help">总容量统计所有会话的临时媒体，不能小于单文件上限。</p></div><div class="technical"><p id="decoder"></p><p id="usage"></p></div></div></details>
 <div class="save-area"><div class="actions"><button id="save" class="primary" type="submit" disabled>保存设置</button><button id="apply" type="button" hidden disabled>应用已保存设置</button><span id="saveState" class="pill">正在读取</span><a id="manage" class="link-button" href="/#plugins" target="_top" hidden>打开插件管理</a></div><p id="applyImpact" class="hint">使设置生效会取消本插件正在处理的视听任务和声音资源下载，并清理旧媒体引用；需要时请重新取得媒体。Ollama 准备独立进行，不会因此取消。</p><p id="notice" class="muted" role="status">正在读取设置应用方式。</p><p id="saveError" role="alert" hidden></p><p id="applyError" role="alert" hidden></p></div>
 </form>
-<p class="footnote">已有音视频默认每次看听 30 秒，单次最多 60 秒，可继续分段处理。主模型收到直接图片或本地生成的画面描述，并接收所选声音任务的文字资料；本地处理后的文字仍会交给主模型。</p>
+<p class="footnote">视频默认分析时长可在上方调整，初始为 30 秒，单次最多 60 秒，可继续分段处理；纯音频和动画保持原有默认时长。主模型收到直接图片或本地生成的画面描述，并接收所选声音任务的文字资料；本地处理后的文字仍会交给主模型。</p>
 <details class="panel"><summary>理解范围与使用说明</summary><div class="panel-body"><p class="hint">网页与平台媒体仍由来源插件取得；这页显示处理能力，不代表这些来源已完成接入。按需看屏只采集当前可见画面，窗口内容会受遮挡，不能取得被遮挡或最小化窗口的隐藏内容。歌词识别可能受伴奏影响，本地音乐分析不等于完整乐谱或确定的段落标签。</p><p class="hint">主模型直接看图需要宿主多模态接口，所选主模型须支持图片；旧宿主显示主模型查看暂不可用。本地 Ollama 描述需要宿主临时文字工具接口，主模型只收到文字，不要求主模型支持图片。页面不会调用模型测试连接，失败不会自动切换理解方式。主模型没有直接收到原音频。临时媒体不作为长期收藏，普通聊天最终回答仍按宿主规则保存。</p></div></details>
 <script type="module">
 const $=selector=>document.querySelector(selector),form=$('#settings'),save=$('#save'),apply=$('#apply'),prepare=$('#prepare');
@@ -85,7 +92,8 @@ const text=(selector,value)=>{$(selector).textContent=value;},show=(selector,val
 const mib=n=>((Number(n)||0)/1048576).toFixed(1)+' MiB';
 let revision,latest,savedSnapshot='',savedProxy='',savedLocalVisionMaxTokens=512,initialized=false,loading=false,saving=false,requestApplies=false,preparing=false,online=false,resourceAttention=false,prepareMessage='',confirmation,applyFailureRevision,mutationGeneration=0,ollamaRequest='',ollamaRequestGeneration=0;
 function validLocalVisionBudget(value){const budget=Number(value);return Number.isInteger(budget)&&budget>=128&&budget<=1024;}
-function readConfig(){const values=Object.fromEntries(new FormData(form));return {ttlSeconds:Number(values.ttlSeconds),maxMediaMiB:Number(values.maxMediaMiB),maxTotalMiB:Number(values.maxTotalMiB),visual:{detail:values.visualDetail,layout:values.visualLayout,focus:values.visualFocus,maxFrames:Number(values.visualMaxFrames),sampleFps:Number(values.visualSampleFps)},visualUnderstanding:{backend:values.visualUnderstandingBackend,modelId:values.localVisionModelId,maxTokens:Number(values.localVisionMaxTokens),...(values.localVisionSource==='managed'?{source:'managed'}:{})},screen:{enabled:values.screenEnabled==='true',target:values.screenTarget,seconds:Number(values.screenSeconds)},audio:{speechBackend:values.speechBackend,speechModelId:values.speechModelId,understandingModelId:values.understandingModelId,musicBackend:values.musicBackend,resourceProxyUrl:values.resourceProxyUrl}};}
+function videoSamplingSupported(){return !!latest?.videoSamplingDefaults||!!latest?.config.videoSampling;}
+function readConfig(){const values=Object.fromEntries(new FormData(form));return {ttlSeconds:Number(values.ttlSeconds),maxMediaMiB:Number(values.maxMediaMiB),maxTotalMiB:Number(values.maxTotalMiB),visual:{detail:values.visualDetail,layout:values.visualLayout,focus:values.visualFocus,maxFrames:Number(values.visualMaxFrames),sampleFps:Number(values.visualSampleFps)},...(videoSamplingSupported()?{videoSampling:{mode:values.videoSamplingMode,...(values.videoMaxFrames?{maxFrames:Number(values.videoMaxFrames)}:{}),intervalSeconds:Number(values.videoIntervalSeconds),segmentSeconds:Number(values.videoSegmentSeconds)}}:{}),visualUnderstanding:{backend:values.visualUnderstandingBackend,modelId:values.localVisionModelId,maxTokens:Number(values.localVisionMaxTokens),...(values.localVisionSource==='managed'?{source:'managed'}:{})},screen:{enabled:values.screenEnabled==='true',target:values.screenTarget,seconds:Number(values.screenSeconds)},audio:{speechBackend:values.speechBackend,speechModelId:values.speechModelId,understandingModelId:values.understandingModelId,musicBackend:values.musicBackend,resourceProxyUrl:values.resourceProxyUrl}};}
 function dirty(){return initialized&&JSON.stringify(readConfig())!==savedSnapshot;}
 function applied(data){return !data.pendingReload&&!data.applying&&(data.applySupported!==true||(typeof data.revision==='string'&&data.appliedRevision===data.revision));}
 function screenStateOf(s){const screen=s.screen,understanding=runtimeVisual(s);return !screen?'看屏状态暂不可用':!screen.supported?'当前平台不支持':!screen.enabled?'未开启':screen.busy?'正在采集':!s.mediaPreparation?'媒体处理暂不可用':!understanding.capable?'已开启 · 等待宿主接口':!understanding.configured?'已开启 · 待选择本地模型':'已开启 · 按需采集';}
@@ -100,6 +108,9 @@ function loadForm(data){
  const visual={...data.visualDefaults,...(data.config.visual||{})},screen={...data.screenDefaults,...(data.config.screen||{})};
  for(const [name,value]of Object.entries(visual)){const input=field('visual'+name[0].toUpperCase()+name.slice(1));if(input)input.value=value;}
  for(const [name,value]of Object.entries(screen)){const input=field('screen'+name[0].toUpperCase()+name.slice(1));if(input)input.value=String(value);}
+ const video={mode:'smart',intervalSeconds:2,segmentSeconds:30,...data.videoSamplingDefaults,...(data.config.videoSampling||{})};
+ const videoFrames=field('videoMaxFrames'),selectedFrames=video.maxFrames===undefined?'':String(video.maxFrames);videoFrames.replaceChildren(new Option('跟随采样方式默认',''),new Option('最多 8 帧','8'),new Option('最多 15 帧','15'),new Option('最多 30 帧','30'));for(let frames=2;frames<=30;frames++)if(![8,15,30].includes(frames))videoFrames.add(new Option('最多 '+frames+' 帧',String(frames)));if(selectedFrames&&!Array.from(videoFrames.options).some(option=>option.value===selectedFrames))videoFrames.add(new Option('最多 '+selectedFrames+' 帧',selectedFrames));
+ field('videoSamplingMode').value=video.mode;videoFrames.value=selectedFrames;field('videoIntervalSeconds').value=video.intervalSeconds;field('videoSegmentSeconds').value=video.segmentSeconds;
  revision=data.revision;savedSnapshot=JSON.stringify(readConfig());savedProxy=field('resourceProxyUrl').value;initialized=true;
 }
 function updateOllama(){
@@ -120,12 +131,17 @@ function updateOllama(){
 }
 function updateForm(){
  const visualDetail=field('visualDetail').value,visualFocus=field('visualFocus').value,screenEnabled=field('screenEnabled').value==='true',screen=latest?.status.screen;
+ const videoSupported=videoSamplingSupported(),uniformVideo=field('videoSamplingMode').value==='uniform',videoLimit=Number(field('videoMaxFrames').value)||(uniformVideo?30:Number(field('visualMaxFrames').value)),videoInterval=Number(field('videoIntervalSeconds').value),videoSeconds=Number(field('videoSegmentSeconds').value);
+ show('#videoSamplingOptions',videoSupported);show('#videoSamplingUnavailable',!videoSupported);for(const name of ['videoSamplingMode','videoMaxFrames','videoIntervalSeconds','videoSegmentSeconds'])field(name).disabled=!videoSupported||saving;
+ const validVideoPreview=Number.isInteger(videoLimit)&&videoLimit>=2&&videoLimit<=30&&Number.isFinite(videoInterval)&&videoInterval>=0.25&&videoInterval<=60&&Number.isInteger(videoSeconds)&&videoSeconds>=1&&videoSeconds<=60;
+ text('#videoSamplingHelp',uniformVideo?(validVideoPreview?'按默认 '+videoSeconds+' 秒片段，目标约 '+Math.max(1,Math.min(videoLimit,Math.floor(videoSeconds/videoInterval+0.5)))+' 帧；会均匀覆盖整段，达到上限时仍保留后半段。':'请输入允许范围内的采样设置。'):'根据画面变化选择有代表性的帧，保持现有智能选帧方式；高级设置中的变化检测密度继续生效。');
+ text('#videoMaxFramesHelp',field('videoMaxFrames').value?'每段最多 '+field('videoMaxFrames').value+' 帧；实际短片或候选更少时不会补足。':uniformVideo?'均匀采样默认最多 30 帧；每帧间隔与片段时长共同决定实际数量。':'智能选帧沿用高级设置中的基础画面上限，当前为 '+field('visualMaxFrames').value+' 帧。');
  const localDraft=field('visualUnderstandingBackend').value==='ollama',managedDraft=field('localVisionSource').value==='managed',activeVisual=runtimeVisual(latest?.status||{});
  if(!localDraft&&!validLocalVisionBudget(field('localVisionMaxTokens').value))field('localVisionMaxTokens').value=savedLocalVisionMaxTokens;
  show('#localVisionOptions',localDraft);show('#localVisionAdvanced',localDraft);show('#localVisionConnection',!managedDraft);show('#ollamaSetup',localDraft&&managedDraft);show('#localVisionWarning',localDraft&&!managedDraft&&!field('localVisionModelId').value);updateOllama();
  text('#visualUnderstandingHelp',localDraft?'原图交给所选本机 Ollama，主模型只收到描述文字，避免本次原图的主模型图片用量；主模型仍处理文字，可能产生文本费用。小模型可能漏细节，失败不会自动切回主模型看图。':'把准备好的图片直接交给当前主模型，模型须支持图片；若使用云端模型，会产生相应图片用量。');
  text('#visualDetailHelp',visualDetail==='detail'?'更适合小字与局部细节；画面与模型用量可能增加。':visualDetail==='overview'?'更适合先了解整体内容；小字或复杂细节可再指定高清查看。':'按查看任务选择概览或细节；模型仍可在调用时明确指定画质。');
- text('#visualLayoutHelp',field('visualLayout').value==='sheet'?'将多帧排成一张拼图，便于概览；文字与细节可能缩小。':'每帧独立提供，保留各自的时间位置，便于逐帧理解。');
+ text('#visualLayoutHelp',field('visualLayout').value==='sheet'?'将多帧排成拼图，便于概览；帧数较多时分组提供，文字与细节可能缩小。':'优先逐帧提供；超过输出图片数量上限时会分组拼图，保留所选画面的时间位置。');
  text('#visualFocusHelp',visualFocus==='auto'?'保留全景，并根据画面变化补充细节区域；自动选择可能遗漏需要关注的内容。':'优先保留完整画面；需要看清局部时，可由模型明确指定裁剪区域。');
  show('#screenOptions',screenEnabled);text('#screenTargetHelp',field('screenTarget').value==='window'?'以采集开始时的前台窗口为目标，只能看到当前可见部分，内容会受遮挡。':'采集主屏幕当前可见的内容，包括其上的窗口。');
  const screenWarning=screenEnabled&&screen?.supported===false?'当前平台不支持看屏；保存开关不会使该能力可用。':screenEnabled&&!activeVisual.capable?(activeVisual.local?'当前运行的本地描述方式需要宿主临时文字工具接口。':'当前运行的主模型看图方式需要宿主多模态接口。'):screenEnabled&&!activeVisual.configured?'当前运行的本地描述方式尚未选择模型。':'';
@@ -141,11 +157,12 @@ function updateForm(){
  $('#saveState').dataset.tone=changed||pending||applying||!online?'warn':'ready';show('#manage',pending&&!supported);show('#apply',supported&&pending);apply.disabled=!online||saving||applying||changed||stale;text('#apply',applying?'正在生效…':'应用已保存设置');
  text('#notice',!online?'无法读取最新状态，暂时不能确认是否生效；输入仍保留，连接恢复后会重新核对。':applying?'正在使已保存设置生效；下方能力仍以实际运行状态为准。':changed?(pending?'另有修改尚未保存。请先保存当前草稿，再应用设置。':'修改尚未保存，当前处理方式保持不变。'):stale?'设置已被其他页面修改。当前输入仍保留，请刷新页面核对后再操作。':pending?(supported?'设置已保存但尚未生效，可点击“应用已保存设置”重试。':'设置已保存。链接只打开插件管理，进入后还需点击“视听理解”的重载操作。'):'不需要调整时，保持当前设置即可。');
  show('#applyError',failed&&!applying);text('#applyError',failed?'设置已保存，但生效失败：'+(latest.applyError.error||'请检查运行状态后重试。'):'');
- const draft=readConfig(),saved=initialized?JSON.parse(savedSnapshot):draft,visualChanged=JSON.stringify([draft.visual,draft.visualUnderstanding])!==JSON.stringify([saved.visual,saved.visualUnderstanding]),screenChanged=JSON.stringify(draft.screen)!==JSON.stringify(saved.screen);
+ const draft=readConfig(),saved=initialized?JSON.parse(savedSnapshot):draft,videoChanged=JSON.stringify(draft.videoSampling)!==JSON.stringify(saved.videoSampling),visualChanged=JSON.stringify([draft.visual,draft.visualUnderstanding,draft.videoSampling])!==JSON.stringify([saved.visual,saved.visualUnderstanding,saved.videoSampling]),screenChanged=JSON.stringify(draft.screen)!==JSON.stringify(saved.screen);
  const phase=!online?'状态未确认':applying?'正在生效':failed?'生效失败':pending?(supported?'已保存待生效':'已保存待重载'):'';
  const visualName=activeVisual.local?'本地 Ollama 描述':'主模型直接看',draftVisualName=localDraft?'本地 Ollama 描述':'主模型直接看',screenState=screenStateOf(latest?.status||{}),screenChoice=screenEnabled?'开启':'关闭';
  text('#visualModeBadge',visualName+(visualChanged?' · 未保存':phase?' · '+phase:''));$('#visualModeBadge').dataset.tone=visualChanged||phase?'warn':'ready';
  text('#visualChange',(visualChanged?'未保存的画面设置：'+draftVisualName+'。':phase?'画面设置：'+phase+'，选择 '+draftVisualName+'。':'')+(!online?'下面是上次确认的运行状态。':''));
+ text('#videoSamplingChange',!videoSupported?'':videoChanged?'视频采样有未保存的修改，实际处理仍以当前运行设置为准。':phase?'视频采样设置：'+phase+'。':'');
  text('#screenBadge',(!screen?'暂不可用':!screen.supported?'平台不支持':screen.busy?'采集中':screen.enabled?'已开启':'未开启')+(screenChanged?' · 未保存':phase?' · '+phase:''));$('#screenBadge').dataset.tone=screenChanged||phase||screen?.busy?'warn':screen?.enabled&&screen.supported?'ready':'';
  const screenChange=screenChanged?'未保存：'+screenChoice+'看屏。':phase?phase+'：设置为'+screenChoice+'看屏。':'';
  text('#screenState',screenState+(screenChanged?' · 待'+screenChoice+'（未保存）':phase?' · '+phase:''));text('#screenCurrent',(!online?'上次确认：':'当前运行：')+screenState+'。'+screenChange);
@@ -168,7 +185,8 @@ function render(data){
  text('#screenState',screenState);text('#screenBadge',!screen?'暂不可用':!screen.supported?'平台不支持':screen.busy?'采集中':screen.enabled?'已开启':'未开启');$('#screenBadge').dataset.tone=screen?.busy?'warn':screen?.enabled&&screen.supported?'ready':'';
  text('#screenHint',screen?.busy?'当前调用结束后停止采集，不持续监听。':understanding.local?'没有调用时不采集；本地描述后仅交给主模型文字。':'没有调用时不采集；由当前主模型看图。');
  text('#screenCurrent','当前运行：'+screenState+'。');
- text('#visualCurrent',visual?'当前运行：'+({auto:'自动画质',overview:'概览画质',detail:'细节画质'}[visual.detail]||'未识别画质')+' · '+(visual.layout==='sheet'?'拼图概览':'独立画面')+' · '+(visual.focus==='auto'?'全景 + 自动变化细节':'全景优先')+' · 最多 '+visual.maxFrames+' 帧 · 每秒 '+visual.sampleFps+' 次采样。':'当前运行的画面设置暂不可用。');
+ text('#visualCurrent',visual?'当前运行：'+({auto:'自动画质',overview:'概览画质',detail:'细节画质'}[visual.detail]||'未识别画质')+' · '+(visual.layout==='sheet'?'拼图概览':'独立画面')+' · '+(visual.focus==='auto'?'全景 + 自动变化细节':'全景优先')+' · 基础预算最多 '+visual.maxFrames+' 帧 · 每秒 '+visual.sampleFps+' 次变化检测。':'当前运行的画面设置暂不可用。');
+ const video=s.videoSampling; text('#videoSamplingCurrent',video?'当前运行：'+(video.mode==='uniform'?'按时间均匀采样 · 约每 '+video.intervalSeconds+' 秒一帧':'智能选帧')+' · 每段最多 '+(video.maxFrames??(video.mode==='uniform'?30:visual?.maxFrames??8))+' 帧 · 默认分析 '+video.segmentSeconds+' 秒。':'当前运行的视频采样设置暂不可用。');
  text('#speechState',!a?'暂不可用':!decoderReady?'解码组件未就绪':localSpeech?(local.ready?'已就绪 · 本地识别':busy?'准备中 · 本地识别':'尚未就绪 · 本地识别'):(a.speechCloudConfigured?'已选择云端模型':'待选择云端转写模型'));
  text('#speechHint',localSpeech?'识别说话和歌词，转成文字后交给当前主模型。':'连接与音频协议将在实际调用时检查，当前未测试。');
  text('#musicState',!a||!decoderReady?'暂不可用':a.musicBackend==='local'?'可用 · 本地基础估计':a.understandingCloudConfigured?'已选择云端模型':'待选择云端理解模型');
