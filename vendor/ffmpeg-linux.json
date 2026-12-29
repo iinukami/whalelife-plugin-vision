@@ -2,68 +2,54 @@
   "x64": {
     "platform": "linux",
     "arch": "x64",
-    "version": "7.0.2",
+    "version": "9.1",
     "variant": "static",
-    "homepage": "https://johnvansickle.com/ffmpeg/",
-    "license": "GPL-3.0",
-    "archiveRoot": "ffmpeg-7.0.2-amd64-static",
-    "archive": "https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz",
-    "archiveBytes": 41888096,
-    "archiveSha256": "abda8d77ce8309141f83ab8edf0596834087c52467f6badf376a6a2a4c87cf67",
+    "repository": "mwader/static-ffmpeg",
+    "tag": "9.1-1",
+    "recipe": "https://github.com/wader/static-ffmpeg/tree/9.1-1",
+    "indexSha256": "52d9dd0ea1d6521e6205634f27bb187860b1c5a4bb8f7f1279aded27184ae138",
+    "manifestSha256": "caab411d354b87cf34e1dbf6c4b721fd9cf9a2a3bbc9c5762b2bf40469c42262",
+    "archiveBytes": 133679261,
+    "archiveSha256": "9c0dcdf3403b0b4f03b58463c96b1d58f97180a75fc6dd29637b6c06e30d2fbf",
+    "tarBytes": 334583296,
+    "tarSha256": "915311d92f3edaf17bc39c05e6523c05ccb8b894ec9e76c35852e214101c1d49",
     "files": {
       "ffmpeg": {
-        "member": "ffmpeg",
-        "bytes": 79826272,
-        "sha256": "e7e7fb30477f717e6f55f9180a70386c62677ef8a4d4d1a5d948f4098aa3eb99"
+        "offset": 9810432,
+        "bytes": 152917824,
+        "sha256": "d5111f7d4d84da3ad7759fb9aeab82ae37d253631e7b702ad93099384d9473cc"
       },
       "ffprobe": {
-        "member": "ffprobe",
-        "bytes": 79665792,
-        "sha256": "4f231a1960d83e403d08f7971e271707bec278a9ae18e21b8b5b03186668450d"
-      },
-      "GPLv3.txt": {
-        "member": "GPLv3.txt",
-        "bytes": 35147,
-        "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
-      },
-      "readme.txt": {
-        "member": "readme.txt",
-        "bytes": 2235,
-        "sha256": "72f4b1b06d419d22ace6e7cc75f06826f90737345aa0b1736158929f4aacc537"
+        "offset": 162728960,
+        "bytes": 152688384,
+        "sha256": "3eec5120df582b0c7514f7f1f9ee45c70abab738cfbb13d28d104d24f058f0e5"
       }
     }
   },
   "arm64": {
     "platform": "linux",
     "arch": "arm64",
-    "version": "7.0.2",
+    "version": "9.1",
     "variant": "static",
-    "homepage": "https://johnvansickle.com/ffmpeg/",
-    "license": "GPL-3.0",
-    "archiveRoot": "ffmpeg-7.0.2-arm64-static",
-    "archive": "https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-arm64-static.tar.xz",
-    "archiveBytes": 19337412,
-    "archiveSha256": "f4149bb2b0784e30e99bdda85471c9b5930d3402014e934a5098b41d0f7201b1",
+    "repository": "mwader/static-ffmpeg",
+    "tag": "9.1-1",
+    "recipe": "https://github.com/wader/static-ffmpeg/tree/9.1-1",
+    "indexSha256": "52d9dd0ea1d6521e6205634f27bb187860b1c5a4bb8f7f1279aded27184ae138",
+    "manifestSha256": "fffb45c69fb55d820d8bae9043377fe707ec6436bf66bbc39dbd8a20754a9016",
+    "archiveBytes": 129290040,
+    "archiveSha256": "3a8b082ffb5f8e61937bda49bafe625c8a7221a4afb5d0fc2b6c9dd8578506a1",
+    "tarBytes": 267303424,
+    "tarSha256": "de4d64faf6cce71da50f0f7d244473cc580f4bff135d4519434ec2504b99df91",
     "files": {
       "ffmpeg": {
-        "member": "ffmpeg",
-        "bytes": 51134160,
-        "sha256": "6bb182d0d75d23028db82e9e4f723ca69b853d055698486e6984ddb2c06fb8ce"
+        "offset": 9810432,
+        "bytes": 119261448,
+        "sha256": "305f94b12d5d11f47b6c788eeb1cbda3e17c106cb4e952ab29105e94a4689e75"
       },
       "ffprobe": {
-        "member": "ffprobe",
-        "bytes": 50994160,
-        "sha256": "d17ae9b4c297d48e2521ba14e417bb0537c6ff77c584cdbcd6bb0d8d0307a2e8"
-      },
-      "GPLv3.txt": {
-        "member": "GPLv3.txt",
-        "bytes": 35147,
-        "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
-      },
-      "readme.txt": {
-        "member": "readme.txt",
-        "bytes": 2217,
-        "sha256": "d6777d2fd276b23f0ac6666fa619e88ffe4826521881c7ff83836e30cb4acec2"
+        "offset": 129072640,
+        "bytes": 119064872,
+        "sha256": "898c3dba1b686160536be93fe350675b6a6e4e49001252520ca36d05f33c8f18"
       }
     }
   }

@@ -1,15 +1,16 @@
 # 第三方材料与许可
 
-本插件原创代码许可不替代下列组件或媒体的许可。发行包携带本文件、相关依赖的原始 LICENSE/NOTICE、FFmpeg 原始材料；按需下载的语音资源也可在本文件查阅归属与许可文本。资源固定版本、摘要和大小见 [vendor/SOURCES.md](vendor/SOURCES.md)。
+本插件原创代码许可不替代下列组件或媒体的许可。发行包携带本文件和相应依赖的原始许可材料；按需下载的语音资源也可在本文件查阅归属与许可文本。资源固定版本、摘要和大小见 [vendor/SOURCES.md](vendor/SOURCES.md)。
 
 ## JavaScript 与视频组件
 
 - **sharp 0.35.5**：Apache-2.0。其平台包、libvips 及关联组件各有适用许可，保留发行依赖目录中的原始 LICENSE/NOTICE，不能只以 sharp 的许可概括全部原生依赖。
-- Linux 包含同一架构的两个 @img 原生模块与两套 libvips 8.18.7。libvips 包标明 LGPL-3.0-or-later，所含组件分属不同许可。各套的 `node_modules/@img/sharp-libvips-*/README.md`、`versions.json` 和 `package.json` 记录许可与版本，详见 [组件来源](vendor/SOURCES.md)。
-- **FFmpeg / ffprobe 7.0.2-static** 采用 John Van Sickle 的 Linux x64 或 ARM64 静态构建，GPLv3。原始 GPLv3.txt 和 readme.txt 与程序一起保留在对应的组件目录。仅供本地测试，完整对应源码和构建材料待核对。
+- Windows x64 随包提供 sharp 和 libvips。许可、替换说明及完整版本材料入口见 [Windows 图像材料](vendor/WINDOWS-IMAGE-SOURCES.md)。
+- Linux 程序包不含 sharp、libvips、FFmpeg 或 ffprobe。用户可直接从 npm 与 Docker Hub 准备所需组件，来源、许可和版本见 [Linux 文件处理组件](vendor/LINUX-COMPONENTS.md)。纯 JavaScript 依赖 detect-libc 2.1.2 使用 Apache-2.0，原始文本在 `node_modules/detect-libc/LICENSE`。
+
 - **undici 7.30.1**：MIT，Copyright (c) Matteo Collina and Undici contributors。原始文本位于随包分发的 `node_modules/undici/LICENSE`；共同 MIT 正文另列于下文。
 - Node.js、TypeScript、@types/node 按各自许可使用；Node.js 由宿主提供，TypeScript/@types 等开发依赖不进入插件生产包。
-- **FFmpeg / ffprobe 9.0.2**：Gyan essentials Windows x64 静态构建，GPLv3。组件目录保留原始 LICENSE、README、版权和构建信息。公开分发须满足该构建及静态依赖的完整对应源码要求，详见 [vendor/SOURCES.md](vendor/SOURCES.md)；源码链接不等于已准备所有源码分发材料。具体依赖版本证据、未解决项及发布检查见 [FFmpeg 源码材料审查](vendor/FFMPEG-SOURCE-REVIEW.md)。
+- **FFmpeg / ffprobe 9.0.2**：Gyan essentials Windows x64 静态构建，GPLv3。宿主从上游分件安装时保留原始 LICENSE、README、版权和构建信息。公开分发须满足该构建及静态依赖的完整对应源码要求，详见 [vendor/SOURCES.md](vendor/SOURCES.md)；源码链接不等于已准备所有源码分发材料。具体依赖版本证据、未解决项及发布检查见 [FFmpeg 源码材料审查](vendor/FFMPEG-SOURCE-REVIEW.md)。
 - 图片、视频、音频和转写所含内容属于其权利人；程序或模型许可不替代媒体使用许可。
 
 ## 按需下载的本地语音组件

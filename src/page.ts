@@ -13,6 +13,12 @@ export const settingsPage = `<!doctype html><html lang="zh-CN"><meta charset="ut
 </style>
 <header><h1>视听理解</h1><p class="intro muted">一起看，一起听。继续由当前主模型理解并与你交流。</p></header>
 <section class="hero" id="hero" aria-labelledby="state"><div class="eyebrow">当前能力</div><h2 id="state">正在检查…</h2><p id="detail">正在读取实际运行状态。</p>
+<div id="fileSetup" class="section" hidden>
+<div class="actions"><button type="button" class="primary" id="filePrepare" disabled>一键准备文件处理组件</button><span class="hint" role="status" id="fileSummary"></span></div>
+<p id="fileSource" class="hint">点击后从 npm 下载图像组件 sharp，从 Docker Hub 下载 FFmpeg 和 ffprobe。无需安装 Docker。准备完成后立即生效，可离线处理文件。使用云端模型仍需联网。</p>
+<div id="fileProgressArea" hidden><progress id="fileProgress" aria-label="文件处理组件下载进度"></progress><span class="hint" id="fileProgressText"></span></div>
+<p id="fileError" class="warning" role="alert" hidden></p>
+</div>
 <div class="capability-groups"><section class="capability-group" aria-labelledby="visualHeading"><h3 id="visualHeading">画面</h3><dl class="capabilities">
 <div class="capability"><dt>图片查看</dt><dd><span id="imageState">检查中</span><small id="imageHint">由当前主模型看图，模型本身须支持图片。</small></dd></div>
 <div class="capability"><dt>视频画面</dt><dd><span id="videoState">检查中</span><small>按时间采样，快速变化可能遗漏。</small></dd></div>
@@ -90,6 +96,23 @@ export const settingsPage = `<!doctype html><html lang="zh-CN"><meta charset="ut
 const $=selector=>document.querySelector(selector),form=$('#settings'),save=$('#save'),apply=$('#apply'),prepare=$('#prepare');
 const text=(selector,value)=>{$(selector).textContent=value;},show=(selector,value)=>{$(selector).hidden=!value;},field=name=>form.elements.namedItem(name);
 const mib=n=>((Number(n)||0)/1048576).toFixed(1)+' MiB';
+const filePrepare=$('#filePrepare');
+let fileRequest='',fileRequestError='';
+function updateFiles(){
+ const setup=latest?.fileSetup;
+ show('#fileSetup',!!setup);
+ if(!setup){filePrepare.disabled=true;return;}
+ const ready=setup.phase==='ready',busy=setup.phase==='preparing',total=Math.max(0,Number(setup.totalBytes)||0),done=Math.max(0,Number(setup.downloadedBytes)||0);
+ const error=busy||ready||fileRequest?'':fileRequestError||setup.error||'';
+ show('#filePrepare',!ready);show('#fileSource',!ready);
+ filePrepare.disabled=!online||saving||latest.applying||!!fileRequest||busy||ready;
+ text('#filePrepare',fileRequest==='sending'?'正在提交…':busy?'正在准备…':fileRequest?'正在确认…':error||setup.phase==='error'?'重试准备文件处理组件':'一键准备文件处理组件');
+ text('#fileSummary',(!online?'上次状态 · ':'')+'图像组件'+(setup.images?'已就绪':'待准备')+' · 音视频组件'+(setup.decoder?'已就绪':'待准备')+(ready?' · 可离线处理文件':!busy&&total?' · 下载约 '+mib(total):''));
+ show('#fileProgressArea',busy);
+ if(total){$('#fileProgress').max=total;$('#fileProgress').value=Math.min(done,total);}else $('#fileProgress').removeAttribute('value');
+ text('#fileProgressText',(!online?'上次进度 · ':'')+mib(done)+' / '+(total?mib(total):'正在确认下载大小'));
+ show('#fileError',!!error);text('#fileError',error);
+}
 let revision,latest,savedSnapshot='',savedProxy='',savedLocalVisionMaxTokens=512,initialized=false,loading=false,saving=false,requestApplies=false,preparing=false,online=false,resourceAttention=false,prepareMessage='',confirmation,applyFailureRevision,mutationGeneration=0,ollamaRequest='',ollamaRequestGeneration=0;
 function validLocalVisionBudget(value){const budget=Number(value);return Number.isInteger(budget)&&budget>=128&&budget<=1024;}
 function videoSamplingSupported(){return !!latest?.videoSamplingDefaults||!!latest?.config.videoSampling;}
@@ -130,6 +153,7 @@ function updateOllama(){
  show('#ollamaError',!!setup?.error);text('#ollamaError',setup?.error?.error||'');
 }
 function updateForm(){
+ updateFiles();
  const visualDetail=field('visualDetail').value,visualFocus=field('visualFocus').value,screenEnabled=field('screenEnabled').value==='true',screen=latest?.status.screen;
  const videoSupported=videoSamplingSupported(),uniformVideo=field('videoSamplingMode').value==='uniform',videoLimit=Number(field('videoMaxFrames').value)||(uniformVideo?30:Number(field('visualMaxFrames').value)),videoInterval=Number(field('videoIntervalSeconds').value),videoSeconds=Number(field('videoSegmentSeconds').value);
  show('#videoSamplingOptions',videoSupported);show('#videoSamplingUnavailable',!videoSupported);for(const name of ['videoSamplingMode','videoMaxFrames','videoIntervalSeconds','videoSegmentSeconds'])field(name).disabled=!videoSupported||saving;
@@ -185,11 +209,14 @@ function updateForm(){
 }
 function render(data){
  latest=data;online=true;if(!initialized)loadForm(data);
+ if(fileRequest==='confirming')fileRequest='';
+ if(!data.fileSetup||data.fileSetup.phase==='preparing'||data.fileSetup.phase==='ready')fileRequestError='';
  if(applyFailureRevision===data.revision&&applied(data)){applyFailureRevision=undefined;show('#saveError',false);}
  const s=data.status,a=s.audio?.unavailable?undefined:s.audio,local=a?.local||{},decoderReady=!!s.decoder?.ready,busy=['checking','downloading','extracting','installing','verifying','preparing'].includes(local.phase);
  const localSpeech=a?.speechBackend==='local',screen=s.screen,visual=s.visual,understanding=runtimeVisual(s),managedUnavailable=understanding.managed&&data.ollamaSetup?.supported===false;
  const imageIssue=s.imagePreparation===false?'图像组件不可用':managedUnavailable?'当前平台不支持一键准备的模型':'';
- const imageHelp=s.imagePreparation===false?'请检查安装包中的图像组件是否与当前平台匹配。声音处理独立运行。':managedUnavailable?'请在画面理解方式中选择已有模型连接或主模型直接看图。不会自动切换。':'';
+ const files=data.fileSetup,fileState=files&&({missing:'首次使用请准备文件处理组件',preparing:'正在准备文件处理组件',error:'文件处理组件准备失败'})[files.phase];
+ const imageHelp=s.imagePreparation===false?(fileState&&!files.images?'准备好图像组件后可查看图片和视频画面。':'请检查安装包中的图像组件是否与当前平台匹配。声音处理独立运行。'):managedUnavailable?'请在画面理解方式中选择已有模型连接或主模型直接看图。不会自动切换。':'';
  const decoderBlocked=!decoderReady&&s.decoder?.problem==='decoder_not_executable';
  const decoderHelp=decoderBlocked?'内置音视频组件无法执行。请允许在插件安装目录执行 FFmpeg 和 ffprobe，或修复安装目录后重载。':'';
  const imageReady=!!s.mediaPreparation&&!imageIssue&&understanding.capable&&understanding.configured;
@@ -207,10 +234,10 @@ function render(data){
  text('#soundState',!a||!decoderReady?'暂不可用':a.understandingCloudConfigured?'已选择云端模型 · 调用时检查兼容性':'未配置 · 可选云端能力');
  $('#hero').dataset.tone=imageReady&&decoderReady?'ready':'warn';
  const visualState=!understanding.capable?(understanding.local?'本地画面描述需宿主文字工具支持':'媒体准备可用，主模型查看需宿主支持'):!understanding.configured?'本地画面描述尚未选择模型':!decoderReady?'图片准备可用，音视频解码需检查':understanding.local?'已选择本地画面描述，调用时检查兼容性':'画面准备已就绪，声音能力按需选择';
- text('#state',!s.mediaPreparation?'媒体处理暂不可用':decoderBlocked?'音视频解码组件无法执行':imageIssue||visualState);
+ text('#state',!s.mediaPreparation?'媒体处理暂不可用':decoderBlocked?'音视频解码组件无法执行':fileState||imageIssue||visualState);
  const screenNote=screen?.supported===false?'当前平台不支持桌面看屏。':screen?.enabled?'看屏仅在调用时采集。':'看屏需另外开启。';
  const visualHelp=understanding.local?'原图仅交给所选本机 Ollama。主模型收到描述文字，仍可能产生文本费用。小模型可能漏细节，失败不自动回退。':!s.mainModelViewing?'主模型查看等待宿主多模态接口。各项声音处理能力独立显示。':'画面由当前主模型理解，模型本身须支持图片。'+screenNote;
- text('#detail',!s.mediaPreparation?(s.error||'请查看下方运行详情。'):!applied(data)?'设置已保存，尚未确认生效。下方显示实际运行的能力。':decoderHelp||imageHelp||visualHelp);
+ text('#detail',!s.mediaPreparation?(s.error||'请查看下方运行详情。'):!applied(data)?'设置已保存，尚未确认生效。下方显示实际运行的能力。':decoderHelp||(fileState?'文件处理组件只需准备一次，无需保存设置或重载插件。':imageHelp||visualHelp));
  text('#resourceBadge',!a?'暂不可用':local.ready?'已准备':busy?'准备中':local.supported===false?'当前平台不支持':local.phase==='error'?'需要处理':'尚未准备');$('#resourceBadge').dataset.tone=local.ready?'ready':(localSpeech||local.error)?'warn':'';
  text('#localState',!a?'声音模块暂不可用':local.ready?'本地语音资源已就绪':busy?'正在准备本地语音':local.supported===false?'当前平台不支持本地语音':'尚未准备本地语音资源');
  text('#localHelp',!a?'请检查下方错误信息；图片处理能力仍按实际运行状态提供。':local.ready?'无需重复下载。她可以在需要时自主调用本地识别。':busy?'正在下载、校验并安装组件，请留意下方进度。':local.supported===false?'本地语音当前支持 Windows x64；可按需配置云端语音识别。':'点击按钮才会下载组件和模型；音乐基础分析不需要这些资源。');
@@ -218,7 +245,7 @@ function render(data){
  if(total>0){$('#download').max=total;$('#download').value=Math.min(done,total);}else $('#download').removeAttribute('value');text('#downloadText',mib(done)+' / '+(total?mib(total):'正在确认资源大小'));
  text('#localDetail','资源下载总量约 '+mib(total)+'。CPU 运行'+(local.fixedThreads?'，固定 '+local.fixedThreads+' 线程':'')+'；同一时间只运行一个本地声音分析任务。');
  const attention=local.supported!==false&&(!!error||busy||(localSpeech&&!local.ready));if(attention&&!resourceAttention)$('#resources').open=true;resourceAttention=attention;
- text('#decoder',decoderReady?'内置音视频解码组件已就绪。':decoderHelp||'内置音视频组件不可用，请检查完整安装包。');text('#usage','临时媒体 '+(s.items||0)+' 份 · '+mib(s.bytes)+' · 本地声音任务 '+(a?.localJobs||0)+(s.cleanupFailed?' · 有临时文件清理失败':''));
+ text('#decoder',decoderReady?'内置音视频解码组件已就绪。':decoderHelp||(fileState?'音视频组件尚未就绪，请查看页面上方的准备进度。':'内置音视频组件不可用，请检查完整安装包。'));text('#usage','临时媒体 '+(s.items||0)+' 份 · '+mib(s.bytes)+' · 本地声音任务 '+(a?.localJobs||0)+(s.cleanupFailed?' · 有临时文件清理失败':''));
  updateForm();
 }
 async function state(){const response=await fetch('/plugins/vision/state');if(!response.ok)throw Error('无法读取插件状态');return await response.json();}
@@ -253,6 +280,17 @@ async function persist(applyOnly){
 }
 form.addEventListener('submit',async event=>{event.preventDefault();await persist(false);});
 apply.addEventListener('click',async()=>{await persist(true);});
+filePrepare.addEventListener('click',async()=>{
+ if(filePrepare.disabled||!latest?.fileSetup)return;
+ mutationGeneration++;fileRequest='sending';fileRequestError='';updateFiles();
+ try{
+  const response=await fetch('/plugins/vision/files/prepare',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  if(!response.ok){const result=await response.json().catch(()=>({}));throw Error(result.error||'无法开始准备，请重试。');}
+  // Ignore polls started before acceptance. Only a fresh state can confirm completion.
+  mutationGeneration++;fileRequest='confirming';
+ }catch(error){fileRequest='';fileRequestError=error.message||'无法确认准备结果，请检查连接。';}
+ await refresh();updateFiles();
+});
 const ollamaButtons={check:'#ollamaCheck',prepare:'#ollamaPrepare',start:'#ollamaStart',stop:'#ollamaStop',cancel:'#ollamaCancel'};
 for(const [action,selector]of Object.entries(ollamaButtons))$(selector).addEventListener('click',async()=>{
  if($(selector).disabled)return;

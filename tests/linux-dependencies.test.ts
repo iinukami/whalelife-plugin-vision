@@ -18,19 +18,11 @@ type LinuxDependencies = {
 const script = 'scripts/linux-dependencies.mjs';
 const { linuxPackages, unpackFiles } = await import(pathToFileURL(join(root, script)).href) as LinuxDependencies;
 
-test('each Linux target includes both native sharp/libvips pairs and no foreign native packages', () => {
+test('Linux targets ship only the locked pure JS dependencies', () => {
   for (const arch of ['x64', 'arm64']) {
     const packages = linuxPackages(arch);
-    const native = packages.filter(item => item.cpu);
-    assert.equal(native.length, 4);
-    for (const libc of ['glibc', 'musl']) {
-      const pair = native.filter(item => item.libc?.includes(libc));
-      assert.equal(pair.length, 2);
-      assert.ok(pair.every(item => item.cpu?.length === 1 && item.cpu[0] === arch));
-      assert.equal(pair.filter(item => item.name.includes('libvips')).length, 1);
-    }
-    assert.ok(packages.some(item => item.name === 'detect-libc'));
-    assert.ok(!packages.some(item => /wasm|typescript|@types/.test(item.name)));
+    assert.deepEqual(packages.map(item => item.name), ['undici', 'detect-libc']);
+    assert.ok(packages.every(item => !item.cpu && !item.libc && item.resolved.startsWith('https://registry.npmjs.org/')));
   }
   assert.throws(() => linuxPackages('ia32'), /Unsupported/);
 });
@@ -60,6 +52,8 @@ test('a corrupt cached archive fails offline before unpacking and the builder ne
   await mkdir(out);
   await mkdir(cache, { recursive: true });
   await copyFile(join(root, script), join(dir, script));
+  await mkdir(join(dir, 'src'));
+  await copyFile(join(root, 'src/npm-archive.ts'), join(dir, 'src/npm-archive.ts'));
   await copyFile(join(root, 'package-lock.json'), join(dir, 'package-lock.json'));
   const api = await import(pathToFileURL(join(dir, script)).href) as LinuxDependencies;
   for (const pkg of api.linuxPackages('x64')) {

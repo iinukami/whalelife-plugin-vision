@@ -4,7 +4,8 @@
  */
 import { MediaStore } from './store.ts';
 import { BundledDecoder } from './decoder.ts';
-import { imageAvailable } from './image-engine.ts';
+import { imageAvailable, initImages } from './image-engine.ts';
+import { nativePlan, preparePart } from './linux-files.ts';
 import { inspectMedia, prepareMedia } from './media.ts';
 import { audioRange, extractAudio, audioMimes } from './audio-media.ts';
 import { audioTasks, type AudioTask } from './audio-types.ts';
@@ -39,9 +40,54 @@ export class Vision implements VisionService {
     this.signal = AbortSignal.any([signal, this.controller.signal]);
     this.screen = new ScreenCapture(config.screen ?? screenDefaults, this.signal);
   }
+  private readonly filePlan = nativePlan();
+  private fileJob?: Promise<void>;
+  private fileError?: string;
+  private received = 0;
+  private planned = 0;
+  fileStatus() {
+    const plan = this.filePlan;
+    if (!plan) return;
+    const images = imageAvailable, decoder = this.decoder.ready;
+    return { images, decoder, downloadedBytes: this.received,
+      totalBytes: this.fileJob ? this.planned : (images ? 0 : plan.imageBytes) + (decoder ? 0 : plan.release.archiveBytes),
+      phase: this.fileJob ? 'preparing' : images && decoder ? 'ready' : this.fileError ? 'error' : 'missing',
+      error: this.fileError };
+  }
+  prepareFiles() {
+    const plan = this.filePlan;
+    if (!plan) fail('unsupported_platform', '仅 Linux 版使用此准备入口。');
+    this.signal.throwIfAborted();
+    if (this.fileJob || (imageAvailable && this.decoder.ready)) return;
+    this.fileError = undefined;
+    this.received = 0;
+    this.planned = this.fileStatus()!.totalBytes;
+    const signal = AbortSignal.any([this.signal, AbortSignal.timeout(15 * 60_000)]);
+    const options = { signal, progress: (bytes: number) => { this.received += bytes; } };
+    this.fileJob = (async () => {
+      const failed: string[] = [];
+      if (!imageAvailable) {
+        try {
+          await preparePart(plan, 'images', options);
+          await initImages(signal);
+          if (!imageAvailable) failed.push('图像组件加载失败，请检查系统运行库');
+        } catch { failed.push('图像组件未准备好，请检查 npm 访问和写入权限'); }
+      }
+      if (!this.decoder.ready && !signal.aborted) {
+        try {
+          await preparePart(plan, 'decoder', options);
+          await this.decoder.start(signal);
+          if (!this.decoder.ready) failed.push('解码器无法启动，请检查执行权限和挂载选项');
+        } catch { failed.push('音视频组件未准备好，请检查 Docker Hub 访问和写入权限'); }
+      }
+      if (signal.aborted) this.fileError = '文件组件准备已停止，可重试。';
+      else if (failed.length) this.fileError = failed.join('。') + '。可重试或按说明离线准备。';
+    })().finally(() => { this.fileJob = undefined; });
+  }
   async start() {
     this.signal.throwIfAborted();
     await this.store.init();
+    await initImages(this.signal);
     await this.decoder.start(this.signal);
     this.signal.throwIfAborted();
     this.timer = setInterval(() => { void this.store.sweep().catch(() => { this.cleanupFailed = true; }); }, 30_000);
@@ -55,13 +101,13 @@ export class Vision implements VisionService {
       localVision: this.localVision?.status() ?? { backend: this.config.visualUnderstanding?.backend ?? localVisionDefaults.backend, configured: false, busy: false },
       reason: this.config.visualUnderstanding?.backend === 'ollama' ? this.localDescriptionTools ? 'local_description_selected' : 'transient_required' : this.mainModelViewing ? 'ready' : 'multimodal_required',
       modelSupport: this.config.visualUnderstanding?.backend === 'ollama' ? 'local_model_must_accept_images_main_receives_text' : 'selected_provider_must_accept_images',
-      message: !imageAvailable ? '图片组件无法加载，声音仍可独立处理。' : this.config.visualUnderstanding?.backend === 'ollama'
+      message: !imageAvailable ? this.filePlan ? '请在视听设置中一键准备 Linux 文件处理组件。' : '图片组件无法加载，声音仍可独立处理。' : this.config.visualUnderstanding?.backend === 'ollama'
         ? '已选择本地视觉描述；主模型只收到文字。配置存在不代表 Ollama 或模型已通过实际调用。'
         : this.mainModelViewing ? '可通过 vision_view 将图片和视频采样画面交给当前主模型。' : '媒体准备服务可用；主模型查看等待宿主公开多模态工具接口。',
       supported: ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/webm', ...audioMimes],
       audiovisualServiceVersion: '1.0.0', audio: this.audio?.status() ?? { unavailable: true, ...this.audioInitializationError },
       visual: { ...visualDefaults, ...this.config.visual }, videoSampling: { ...videoSamplingDefaults, ...this.config.videoSampling }, screen: this.screen.status(),
-      videoDecoder: this.decoder.ready ? 'bundled' : 'unavailable', decoder: this.decoder.status(), ...this.store.summary(), activeOperations: this.pending.size,
+      videoDecoder: this.decoder.ready ? this.decoder.status().source : 'unavailable', decoder: this.decoder.status(), ...this.store.summary(), activeOperations: this.pending.size,
       ttlSeconds: this.config.ttlSeconds, maxMediaMiB: this.config.maxMediaMiB,
       maxTotalMiB: this.config.maxTotalMiB, cleanupFailed: this.cleanupFailed };
   }
@@ -167,6 +213,7 @@ export class Vision implements VisionService {
     this.controller.abort();
     if (this.timer) clearInterval(this.timer);
     const stopping = (async () => {
+      await this.fileJob;
       await this.screen.stop();
       await this.localVision?.stop();
       await this.audio?.stop();

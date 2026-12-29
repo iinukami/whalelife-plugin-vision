@@ -9,13 +9,12 @@ import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import windows from '../vendor/ffmpeg.json' with { type: 'json' };
-import linux from '../vendor/ffmpeg-linux.json' with { type: 'json' };
 export const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 export const nativeTarget = process.platform + '-' + process.arch;
 export function runtimeFor(target = nativeTarget) {
   if (target === 'win32-x64') return windows;
-  if (target === 'linux-x64') return linux.x64;
-  if (target === 'linux-arm64') return linux.arm64;
+  if (target === 'linux-x64' || target === 'linux-arm64')
+    throw Error('Linux does not bundle FFmpeg. Use the file setup button or prepare-linux.mjs in the installed Linux package.');
   throw Error('Unsupported media target: ' + target);
 }
 async function safeDirectory(directory) {
@@ -35,11 +34,11 @@ async function valid(directory, release) {
 }
 export async function prepareRuntime(target = nativeTarget) {
   const release = runtimeFor(target);
-  if (target === 'win32-x64' && nativeTarget !== target) throw Error('Build Windows packages on Windows x64');
+  if (nativeTarget !== target) throw Error('Build Windows packages on Windows x64');
   const runtimeRoot = resolve(projectRoot, 'runtime/ffmpeg', target);
   if (await valid(runtimeRoot, release)) return runtimeRoot;
   const cache = resolve(projectRoot, '.artifacts/ffmpeg-download'); await safeDirectory(cache);
-  const archive = join(cache, release.archiveRoot + (release.platform === 'linux' ? '.tar.xz' : '.zip'));
+  const archive = join(cache, release.archiveRoot + '.zip');
   let verified = false;
   try { const stat = await lstat(archive); verified = stat.isFile() && !stat.isSymbolicLink() && (!release.archiveBytes || stat.size === release.archiveBytes) && await hash(archive) === release.archiveSha256; } catch {}
   if (!verified) {
@@ -61,8 +60,8 @@ export async function prepareRuntime(target = nativeTarget) {
   const stage = await mkdtemp(join(cache, 'extract-'));
   try {
     const members = Object.values(release.files).map(file => release.archiveRoot + '/' + file.member);
-    const tar = process.platform === 'win32' ? join(process.env.SystemRoot || 'C:/Windows', 'System32/tar.exe') : '/bin/tar';
-    const result = spawnSync(tar, [process.platform === 'win32' ? '-xf' : '-xJf', archive, '-C', stage, ...members], { windowsHide: true, encoding: 'utf8', timeout: 120_000 });
+    const tar = join(process.env.SystemRoot || 'C:/Windows', 'System32/tar.exe');
+    const result = spawnSync(tar, ['-xf', archive, '-C', stage, ...members], { windowsHide: true, encoding: 'utf8', timeout: 120_000 });
     if (result.status !== 0) throw Error('Cannot extract verified runtime archive');
     const extracted = join(stage, release.archiveRoot);
     await safeDirectory(runtimeRoot);
@@ -81,7 +80,7 @@ export async function prepareRuntime(target = nativeTarget) {
   return runtimeRoot;
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (process.argv.length > 3 || (process.argv[2] && !process.argv[2].startsWith('--target='))) throw Error('Usage: node scripts/prepare-runtime.mjs [--target=linux-x64|linux-arm64|win32-x64]');
+  if (process.argv.length > 3 || (process.argv[2] && !process.argv[2].startsWith('--target='))) throw Error('Usage: node scripts/prepare-runtime.mjs [--target=win32-x64]');
   const target = process.argv[2]?.slice(9) ?? nativeTarget, release = runtimeFor(target);
   await prepareRuntime(target); console.log(`Prepared FFmpeg ${release.version} (${release.platform}/${release.arch})`);
 }

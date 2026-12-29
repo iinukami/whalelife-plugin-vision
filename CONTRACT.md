@@ -4,8 +4,9 @@
 
 ## 平台能力（0.7.0）
 
-文件接口、采帧设置、时间单位、图片预算及服务版本保持兼容。Linux x64、ARM64 均按当前架构与 libc 加载包内组件，无需桌面。消费者可通过 `status()` 分别检查下列能力。
+文件接口、采帧设置、时间单位、图片预算及服务版本保持兼容。Linux x64、ARM64 按当前架构与 libc 加载已准备的本地组件，无需桌面。消费者可通过 `status()` 分别检查下列能力。
 
+- Linux 用户在设置页显式准备文件组件。状态页的可选 `fileSetup` 具有 missing、preparing、ready、error 四种阶段和分项就绪状态，不在媒体工具请求中自动下载。解码器来源为 `prepared`，Windows 保留 `bundled`。
 - `imagePreparation` 表示图像引擎可用。旧版本可缺省。加载失败报告 `image_unavailable`，设置与音频独立可用。
 - `decoder.ready` 为假时查看 `decoder.problem`。缺失、校验失败或无法启动为 `decoder_unavailable`，无法取得执行权限为 `decoder_not_executable`，没有相应平台构建为 `unsupported_platform`。静态图片和 GIF 仍可独立使用。
 - Linux 的 `screen.supported` 与 `audio.local.supported` 为假，不注册 `screen_view`。请求本地语音识别返回 `local_platform_unsupported`。同次 `understand` 已成功取得的画面保留，总状态为 `partial`。不会自动切换到云端。

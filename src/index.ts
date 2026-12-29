@@ -123,7 +123,7 @@ export async function apply(ctx: Context) {
     let models: { id: string; name: string; type: string }[] = [];
     try { models = ctx.models.list().map(m => ({ id: m.id, name: m.name, type: m.type })); } catch { /* No selected connection is probed here. */ }
     res.end(JSON.stringify({ status: status(), config, audioDefaults, visualDefaults, videoSamplingDefaults, screenDefaults, localVisionDefaults, models,
-      pendingReload, revision: revision(), applySupported: true, applying, appliedRevision, applyError, ollamaSetup: ollama.status() }));
+      pendingReload, revision: revision(), applySupported: true, applying, appliedRevision, applyError, ollamaSetup: ollama.status(), fileSetup: app?.fileStatus() }));
   }));
   ctx.web.api('/plugins/vision/config', wrap(async (req, res, { signal }) => {
     if (req.method !== 'POST') { res.statusCode = 405; res.end(); return; }
@@ -190,6 +190,25 @@ export async function apply(ctx: Context) {
       res.end(JSON.stringify({ ok: true, state: ollama.status() }));
     }));
   }
+  if (process.platform === 'linux') ctx.web.api('/plugins/vision/files/prepare', wrap(async (req, res, { signal }) => {
+    if (req.method !== 'POST') { res.statusCode = 405; res.end(); return; }
+    if (!req.headers['content-type']?.startsWith('application/json')) fail('invalid_input', '需要 JSON 请求。');
+    let length = 0;
+    const parts: Buffer[] = [];
+    for await (const chunk of req) {
+      length += chunk.length;
+      if (length > 1024) fail('invalid_input', '准备请求过大。');
+      parts.push(Buffer.from(chunk));
+    }
+    if (Object.keys(object(JSON.parse(Buffer.concat(parts).toString('utf8')))).length)
+      fail('invalid_input', '文件组件仅使用固定上游，不接受自定义地址或路径。');
+    signal.throwIfAborted();
+    const current = ready();
+    current.prepareFiles();
+    res.statusCode = 202;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.end(JSON.stringify({ ok: true, state: current.fileStatus() }));
+  }));
   ctx.web.api('/plugins/vision/audio/prepare', wrap(async (req, res, { signal }) => {
     if (req.method !== 'POST') { res.statusCode = 405; res.end(); return; }
     if (!req.headers['content-type']?.startsWith('application/json')) fail('invalid_input', '需要 JSON 请求。');

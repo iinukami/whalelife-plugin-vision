@@ -82,6 +82,7 @@ async function page(initial = fixtureState()) {
   const exits: (() => unknown)[] = [];
   const controls = { failRead: false, failPrepare: false, failApply: false, failReadAfterSave: false, failPost: false, wrongAppliedRevision: false,
     failOllama: '', ollamaGate: undefined as Promise<void> | undefined,
+    failFiles: false, filesGate: undefined as Promise<void> | undefined,
     applyGate: undefined as Promise<void> | undefined, stateGate: undefined as Promise<void> | undefined };
   const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
   const applySaved = async () => {
@@ -117,6 +118,12 @@ async function page(initial = fixtureState()) {
     if (path === '/plugins/vision/apply' && method === 'POST') {
       if (body.revision !== state.revision) return json({ ok: false, code: 'conflict', error: '设置已被修改，请刷新后再应用。' }, 400);
       return await applySaved();
+    }
+    if (path === '/plugins/vision/files/prepare' && method === 'POST') {
+      if (controls.failFiles) return json({ ok: false, error: '合成准备请求失败' }, 503);
+      await controls.filesGate;
+      Object.assign(state.fileSetup, { phase: 'preparing', downloadedBytes: 0 }); delete state.fileSetup.error;
+      return new Response(null, { status: 202 });
     }
     if (path === '/plugins/vision/audio/prepare' && method === 'POST') {
       if (controls.failPrepare) return json({ ok: false, error: '合成资源准备失败' }, 503);
@@ -160,6 +167,7 @@ async function page(initial = fixtureState()) {
     apply: () => element('apply').emit('click'),
     navigate: () => element('manage').emit('click'),
     prepare: () => element('prepare').emit('click'),
+    prepareFiles: () => element('filePrepare').emit('click'),
     ollama: (action: 'check' | 'prepare' | 'start' | 'stop' | 'cancel') => element('ollama' + action[0].toUpperCase() + action.slice(1)).emit('click'),
     async poll() { assert.ok(poll); poll(); await new Promise<void>(done => setImmediate(done)); },
     close() { for (const fn of exits) fn(); assert.equal(timer, false); }
@@ -182,6 +190,7 @@ test('settings initialize legacy config without collection and keep visual readi
   assert.match(h.element('imageHint').textContent, /仍须支持图片.*未测试/);
   assert.match(h.element('speechState').textContent, /尚未就绪/);
   assert.equal(h.element('prepare').disabled, false);
+  assert.equal(h.element('fileSetup').hidden, true); await h.prepareFiles();
   assert.deepEqual(h.requests.map(r => r.path), ['/plugins/vision/state']);
   assert.match(settingsPage, /href="\/#plugins" target="_top"/);
 });
@@ -682,6 +691,62 @@ test('headless file processing keeps saved Windows choices without offering unsu
   assert.match(h.element('speechState').textContent, /已选择云端模型/);
   assert.equal(h.state.config.audio.speechModelId, 'saved-stt');
   assert.ok(h.requests.every(r => r.path.endsWith('/state') || r.path.endsWith('/config')));
+});
+
+function fileSetupState() {
+  const initial = fixtureState();
+  initial.fileSetup = { phase: 'missing', downloadedBytes: 0, totalBytes: 0, images: false, decoder: false };
+  initial.status.imagePreparation = false; initial.status.decoder.ready = false;
+  initial.status.audio.local.supported = false; initial.status.screen.supported = false;
+  return initial;
+}
+
+test('file preparation runs only on request, shows partial progress, retries and preserves unsaved edits', async t => {
+  const h = await page(fileSetupState()); t.after(() => h.close());
+  const button = h.element('filePrepare'), posts = () => h.requests.filter(r => r.method === 'POST');
+  assert.equal(h.element('fileSetup').hidden, false); assert.equal(button.disabled, false);
+  assert.match(settingsPage, /npm.*sharp.*Docker Hub.*FFmpeg.*ffprobe.*无需安装 Docker.*离线/);
+  assert.match(h.element('state').textContent, /首次使用.*准备/);
+  await h.edit('ttlSeconds', '1200'); await h.poll(); assert.equal(posts().length, 0);
+  let release!: () => void; h.controls.filesGate = new Promise<void>(resolve => { release = resolve; });
+  const submitting = h.prepareFiles(); await h.prepareFiles(); await h.poll();
+  assert.equal(button.disabled, true);
+  assert.deepEqual(posts(), [{ path: '/plugins/vision/files/prepare', method: 'POST', body: {} }]);
+  release(); await submitting;
+  assert.match(h.element('state').textContent, /正在准备/);
+  assert.equal(h.element('fileProgressArea').hidden, false);
+  assert.match(h.element('fileProgressText').textContent, /确认下载大小/);
+  Object.assign(h.state.fileSetup, { downloadedBytes: 1048576, totalBytes: 4194304, images: true });
+  h.state.status.imagePreparation = true; await h.poll();
+  assert.equal(h.element('fileProgress').value, '1048576');
+  assert.equal(h.element('fileProgressText').textContent, '1.0 MiB / 4.0 MiB');
+  assert.match(h.element('fileSummary').textContent, /图像组件已就绪.*音视频组件待准备/);
+  assert.match(h.element('imageState').textContent, /接口已支持/);
+  Object.assign(h.state.fileSetup, { phase: 'error', error: '合成下载失败' }); await h.poll();
+  assert.equal(h.element('fileError').textContent, '合成下载失败');
+  assert.match(button.textContent, /重试/); assert.equal(button.disabled, false);
+  await h.prepareFiles(); assert.equal(posts().length, 2); assert.equal(h.element('fileError').hidden, true);
+  Object.assign(h.state.fileSetup, { phase: 'ready', decoder: true }); h.state.status.decoder.ready = true; await h.poll();
+  assert.equal(h.element('fileProgressArea').hidden, true); assert.equal(button.hidden, true);
+  assert.match(h.element('fileSummary').textContent, /可离线/);
+  assert.match(h.element('videoState').textContent, /已就绪/);
+  assert.equal(h.field('ttlSeconds').value, '1200'); assert.equal(h.element('save').disabled, false);
+  await h.prepareFiles(); assert.equal(posts().length, 2);
+  assert.ok(h.requests.every(r => r.path.endsWith('/state') || r.path.endsWith('/files/prepare')));
+});
+
+test('file setup rejects duplicate clicks while awaiting a fresh status after acceptance', async t => {
+  const h = await page(fileSetupState()); t.after(() => h.close());
+  h.controls.failFiles = true; await h.prepareFiles();
+  assert.equal(h.element('fileError').textContent, '合成准备请求失败');
+  assert.match(h.element('filePrepare').textContent, /重试/); h.controls.failFiles = false;
+  let release!: () => void; h.controls.stateGate = new Promise<void>(resolve => { release = resolve; });
+  await h.poll(); await h.prepareFiles(); release(); await new Promise<void>(done => setImmediate(done));
+  assert.equal(h.element('filePrepare').disabled, true); await h.prepareFiles();
+  h.controls.failRead = true; await h.poll(); assert.equal(h.element('filePrepare').disabled, true);
+  h.controls.failRead = false; await h.poll();
+  assert.match(h.element('state').textContent, /正在准备/); assert.equal(h.element('fileError').hidden, true);
+  assert.equal(h.requests.filter(r => r.method === 'POST').length, 2);
 });
 
 test('image loading and executable failures affect independent capabilities and recover on refresh', async t => {

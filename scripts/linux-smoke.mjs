@@ -6,7 +6,7 @@
 // No host, network access, model or system FFmpeg needed. Only test the supplied package.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { lstat, mkdir, mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -18,7 +18,9 @@ const require = createRequire(join(root, 'index.ts'));
 const plugin = name => import(pathToFileURL(join(root, 'src', name + '.ts')).href);
 const [{ Vision }, { AudioEngine }, { analyzeMusic }, { pcmWav }, { OllamaManager }, { configOf }] =
   await Promise.all(['runtime', 'audio-engine', 'audio-music', 'audio-media', 'ollama-manager', 'types'].map(plugin));
-const sharp = require('sharp');
+const { imageEngine, initImages } = await plugin('image-engine');
+await initImages(new AbortController().signal);
+const sharp = imageEngine();
 const { platform, arch } = process;
 const windows = platform === 'win32' && arch === 'x64';
 assert.ok(windows || (platform === 'linux' && ['x64', 'arm64'].includes(arch)), 'Unsupported test platform');
@@ -29,13 +31,12 @@ if (!windows) {
   summary.libcVersion = libc.versionSync();
   assert.ok(['glibc', 'musl'].includes(summary.libc), 'Cannot identify the actual Linux libc');
   const suffix = (summary.libc === 'musl' ? 'linuxmusl-' : 'linux-') + arch;
-  const nativeRoot = join(root, 'node_modules', '@img');
-  // Check both variants are shipped, then the actual mapped native objects for this run.
-  for (const variant of ['linux-', 'linuxmusl-']) {
-    for (const prefix of ['sharp-', 'sharp-libvips-']) {
-      const name = prefix + variant + arch;
-      assert.equal(JSON.parse(await readFile(join(nativeRoot, name, 'package.json'), 'utf8')).name, '@img/' + name);
-    }
+  const plan = (await plugin('linux-files')).nativePlan();
+  const nativeRoot = join(plan.imageRoot, 'node_modules', '@img');
+  assert.deepEqual((await readdir(join(root, 'node_modules'))).sort(), ['detect-libc', 'undici']);
+  for (const prefix of ['sharp-', 'sharp-libvips-']) {
+    const name = prefix + suffix;
+    assert.equal(JSON.parse(await readFile(join(nativeRoot, name, 'package.json'), 'utf8')).name, '@img/' + name);
   }
   const maps = (await readFile('/proc/self/maps', 'utf8')).split('\n');
   assert.ok(maps.some(line => line.includes(join(nativeRoot, 'sharp-' + suffix) + '/') && line.endsWith('.node')),
@@ -137,6 +138,13 @@ try {
   const status = app.status();
   assert.equal(status.decoder.ready, true, status.decoder.problem);
   assert.equal(status.imagePreparation, true);
+  if (!windows) {
+    assert.equal(app.fileStatus().phase, 'ready');
+    assert.equal(status.decoder.version, '9.1');
+    assert.equal(status.decoder.source, 'prepared');
+    app.prepareFiles();
+    assert.equal(app.fileStatus().phase, 'ready');
+  }
   summary.version = status.version;
   summary.decoder = status.decoder;
   summary.capabilities = { screen: status.screen.supported, localSpeech: status.audio.local.supported, managedOllama: ollama.status().supported };

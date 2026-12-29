@@ -11,9 +11,9 @@ WhaleLife 交流 QQ 群：**962935021**
 | 环境 | 文件处理 | 受平台限制的功能 |
 | --- | --- | --- |
 | Windows x64 | 图片、动图、视频采帧、音频解码和音乐分析 | 支持按需看屏、准备本地 SenseVoice 和一键准备 Ollama |
-| Linux x64、ARM64 | 每个架构一份包，包含 glibc 和 musl 两套图像依赖。支持同一组文件处理功能，拼图时间标签无需系统字体 | 不提供桌面看屏、本地 SenseVoice 和一键准备或启动 Ollama |
+| Linux x64、ARM64 | 每个架构一份包，准备时按 glibc 或 musl 选择图像依赖。支持同一组文件处理功能，拼图时间标签无需系统字体 | 不提供桌面看屏、本地 SenseVoice 和一键准备或启动 Ollama |
 
-文件处理无需桌面、系统 FFmpeg、模型服务或联网。使用主模型理解画面仍需支持图片的模型，也可显式选择已有本机视觉连接。Linux 上需要转写时，可自行配置云端语音识别。沿用 Windows 本地转写设置时，插件明确报告该项不支持，仍返回成功取得的画面，不会自动上传声音。跨系统打开设置保留已保存的选择。
+**首次使用 Linux 版**，请在视听设置点击“一键准备文件处理组件”。从 npm 和 Docker Hub 直接下载约 132–136 MiB，完成后即时生效。无需安装 Docker。断网部署可用[离线预置](vendor/LINUX-COMPONENTS.md)。准备后文件处理无需桌面、系统 FFmpeg、模型服务或联网。使用主模型理解画面仍需支持图片的模型，也可显式选择已有本机视觉连接。Linux 上需要转写时，可自行配置云端语音识别。沿用 Windows 本地转写设置时，插件明确报告该项不支持，仍返回成功取得的画面，不会自动上传声音。跨系统打开设置保留已保存的选择。
 
 ## 使用
 
@@ -96,7 +96,7 @@ WhaleLife 交流 QQ 群：**962935021**
 
 资源直连不可达时，可在“资源下载代理”填入已配置的 HTTP/HTTPS 代理地址（不含用户名密码），保存并生效后再准备。只改变本地语音资源下载路由，不用于 Ollama 下载，官方地址与摘要校验不变；不修改模型连接或自动直连重试。留空表示直连，Windows 系统代理开关不会自动成为此设置。
 
-视频与音频解码使用插件目录内固定的 FFmpeg/ffprobe（Windows 9.0.2、Linux 7.0.2），不依赖系统 PATH。源码构建会准备并复制这些组件；已有安装缺失或损坏时，按 [安装说明](vendor/FFMPEG-INSTALL.md) 补齐并重载。启动校验失败时关闭相应解码能力；图片/GIF 不依赖这些程序。设置修改后点击“保存并生效”，原有容量和有效期配置保留，旧自定义解码器路径继续忽略。
+视频与音频解码使用固定的 FFmpeg/ffprobe（Windows 9.0.2、Linux 9.1），不依赖系统 PATH。Windows 由宿主组合上游文件，Linux 按需准备；已有安装缺失或损坏时，按 [安装说明](vendor/FFMPEG-INSTALL.md) 补齐并重载。启动校验失败时关闭相应解码能力；图片/GIF 不依赖这些程序。设置修改后点击“保存并生效”，原有容量和有效期配置保留，旧自定义解码器路径继续忽略。
 
 ## 媒体、时间与隐私边界
 
@@ -112,7 +112,7 @@ WhaleLife 交流 QQ 群：**962935021**
 
 ## 开发、验证和发行
 
-使用 Node.js 24.22.1 或更新版本，宿主源码置于同级 `../whalelife`。生产插件只使用宿主公开 API。构建首次准备固定 FFmpeg 资源，校验后缓存到忽略的 `runtime/` 并复制进发行包；已验证缓存可离线构建。此构建步骤不会准备 SenseVoice 权重。
+使用 Node.js 24.22.1 或更新版本，宿主源码置于同级 `../whalelife`。生产插件只使用宿主公开 API。以下为 Windows 本地开发流程。普通构建首次准备固定 FFmpeg 资源，校验后缓存到忽略的 `runtime/` 并复制进本地测试目录。此步骤不会准备 SenseVoice 权重。
 
 ```sh
 npm ci --ignore-scripts
@@ -121,14 +121,18 @@ npm run build
 npm test
 ```
 
-指定 Linux 目标可在 Windows x64 上交叉构建，也可在 Linux 上构建。首次构建需要访问锁文件中列出的 npm 包和 [FFmpeg 上游](vendor/SOURCES.md)，构建机需要可解压 tar.xz 的 tar。生产依赖通过锁文件校验，不执行 npm 包脚本。完整缓存位于 `.artifacts/linux-deps/` 和 `runtime/ffmpeg/<目标>/`，可离线重建对应目标。
+Linux 可在 Windows x64 上交叉构建，也可在 Linux 构建。首次只需取得锁文件固定的 undici 和 detect-libc 两个 npm 包，复用 `.artifacts/linux-deps/` 校验缓存时可离线构建。
 
 ```sh
-node scripts/build.mjs --target=linux-x64
-node scripts/build.mjs --target=linux-arm64
+node scripts/build.mjs --target=linux-x64 --release
+node scripts/build.mjs --target=linux-arm64 --release
+node scripts/check-linux-release.mjs --target=linux-x64
+node scripts/check-linux-release.mjs --target=linux-arm64
+node scripts/pack-linux.mjs --target=linux-x64 dist/packages-x64
+node scripts/pack-linux.mjs --target=linux-arm64 dist/packages-arm64
 ```
 
-带目标的产物分别放在 `dist/linux-x64/vision/`、`dist/linux-arm64/vision/`。将对应目录和自验脚本复制到目标系统，在可写的隔离工作目录执行 `node scripts/linux-smoke.mjs dist/linux-x64/vision`，ARM64 换用对应路径。脚本直接读取目标包，校验实际加载的图像库，再检查合成图片裁剪、视频拼图和时间、声音与音高。不会连接宿主、下载模型或采集桌面。详细验证记录见源码仓库 `VALIDATION.md`。
+产物分别放在 `dist/linux-x64/vision/`、`dist/linux-arm64/vision/`。打包命令要求输出目录尚不存在。仅发布生成的 .wlpkg.gz，旁边的清单用于独立核验。正式包检查必须在准备组件之前执行。验证运行时请在隔离副本中先按 [Linux 说明](vendor/LINUX-COMPONENTS.md) 准备组件，再运行 `node scripts/linux-smoke.mjs <副本路径>`，核对原生模块、合成图片裁剪、视频拼图与时间、声音及音高。脚本本身不连接宿主、下载模型或采集桌面。
 
 ### 历史验证
 
@@ -138,8 +142,10 @@ node scripts/build.mjs --target=linux-arm64
 
 ### 发行边界
 
-Linux 测试包的 FFmpeg 来源和许可材料单独记录在 [组件来源](vendor/SOURCES.md)。Windows 的检查只覆盖 Gyan 构建。Linux 目标拒绝 `--release`，公开分发材料仍待审查。
+Linux 的 `--release` 只允许发布经过白名单和摘要核验的程序包。不能包含下载缓存、data 或任何 FFmpeg、sharp 和 libvips 二进制。
 
-普通 `npm run build` 只生成本地测试包，并在 `RELEASE-STATUS.json` 标记为未经二进制发布验收。公开含 FFmpeg 的安装包前，必须完成 [源码材料审查](vendor/FFMPEG-SOURCE-REVIEW.md)，执行 `npm run build:release`，上传前再执行 `npm run release:check`。检查仅离线读取资料，不下载、不联系服务；资料不齐时会失败，并保留既有产物。当前固定 Gyan 构建的完整材料仍待取得，不把类型检查或业务测试通过当作发布许可。
+Windows 使用原有 Gyan 9.0.2 分件安装方式。随版本提供 [Windows 图像组件对应源码](vendor/WINDOWS-IMAGE-SOURCES.md)。用 `node scripts/check-windows-image.mjs <源码附件路径> dist/vision` 核对材料和程序。该附件不涵盖 Gyan，不能将本地含解码器的测试目录直接打成公开附件。
 
-不指定目标时产物目录为 `dist/vision/`，包含生产依赖、视频组件、许可与 `BUILD.json` SHA-256 清单，不包含用户数据或本地语音权重。安装目录仍为宿主 `plugins/vision/`，升级保留自己的 data。开发会话只完成本地验证与提交；推送和 Release 交统一发布会话。
+Windows 普通 `npm run build` 只生成本地测试包，并在 `RELEASE-STATUS.json` 标记为未经二进制发布验收。公开含 FFmpeg 的安装包前，必须完成 [源码材料审查](vendor/FFMPEG-SOURCE-REVIEW.md)，执行 `npm run build:release`，上传前再执行 `npm run release:check`。检查仅离线读取资料，不下载、不联系服务；资料不齐时会失败，并保留既有产物。当前固定 Gyan 构建的完整材料仍待取得，不把类型检查或业务测试通过当作发布许可。
+
+Windows 不指定目标时产物目录为 `dist/vision/`，包含生产依赖、视频组件、许可与 `BUILD.json` SHA-256 清单，不包含用户数据或本地语音权重。安装目录仍为宿主 `plugins/vision/`，升级保留自己的 data。开发会话只完成本地验证与提交；推送和 Release 交统一发布会话。

@@ -10,13 +10,14 @@ import { createHash } from 'node:crypto';
 import windows from '../vendor/ffmpeg.json' with { type: 'json' };
 import linux from '../vendor/ffmpeg-linux.json' with { type: 'json' };
 import { fail } from './types.ts';
+import { nativePlan } from './linux-files.ts';
 import { runProcess } from './process.ts';
 
 export type DecoderPaths = { ffmpegPath: string; ffprobePath: string };
 const target = process.platform + '-' + process.arch;
 const release = target === 'win32-x64' ? windows : target === 'linux-x64' ? linux.x64
   : target === 'linux-arm64' ? linux.arm64 : undefined;
-export const bundledRoot = fileURLToPath(new URL('../runtime/ffmpeg/' + target + '/', import.meta.url));
+export const bundledRoot = nativePlan()?.decoderRoot ?? fileURLToPath(new URL('../runtime/ffmpeg/' + target + '/', import.meta.url));
 export const decoderNames = process.platform === 'win32' ? ['ffmpeg.exe', 'ffprobe.exe'] : ['ffmpeg', 'ffprobe'];
 
 async function verify(file: string, expected: { bytes: number; sha256: string }, signal: AbortSignal) {
@@ -60,7 +61,7 @@ export class BundledDecoder {
       for (const name of decoderNames) await verify(join(this.root, name), files[name], signal);
       for (const name of decoderNames) {
         const output = await runProcess(join(this.root, name), ['-version'], signal, 32 * 1024, 5000);
-        const version = name.replace(/\.exe$/, '') + ' version ' + release.version + '-' + release.variant;
+        const version = name.replace(/\.exe$/, '') + ' version ' + release.version + (release.platform === 'linux' ? ' ' : '-' + release.variant);
         if (!output.toString('utf8').startsWith(version)) throw Error('Invalid runtime version');
       }
       this.problem = null; this.ready = true;
@@ -71,8 +72,9 @@ export class BundledDecoder {
   }
   paths(): DecoderPaths {
     if (this.problem === 'decoder_not_executable') fail(this.problem, '解码器无法执行，请检查插件目录的执行权限及挂载选项。');
+    if (!this.ready && release?.platform === 'linux') fail('decoder_unavailable', '请在视听设置中一键准备 Linux 文件处理组件。');
     if (!this.ready) fail('decoder_unavailable', this.problem === 'unsupported_platform' ? '此安装包的视频组件不支持当前系统，请使用对应系统的插件安装包。' : '内置视频组件缺失、损坏或无法启动，请重新安装完整视听插件。');
     return { ffmpegPath: join(this.root, decoderNames[0]), ffprobePath: join(this.root, decoderNames[1]) };
   }
-  status() { return { ready: this.ready, source: 'bundled', version: release?.version ?? null, problem: this.problem }; }
+  status() { return { ready: this.ready, source: release?.platform === 'linux' ? 'prepared' : 'bundled', version: release?.version ?? null, problem: this.problem }; }
 }

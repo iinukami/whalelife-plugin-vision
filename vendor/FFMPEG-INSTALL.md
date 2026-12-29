@@ -4,11 +4,7 @@
 
 ## Linux x64 和 ARM64
 
-完整的隔离测试包已经包含对应架构的 FFmpeg 和 ffprobe。使用 Node.js 24.22.1 或更新版本，无需系统 FFmpeg、桌面或常驻服务。下面的 Windows ZIP 和 exe 文件不能用于 Linux。
-
-从源码准备时，在插件仓库根目录执行 `node scripts/build.mjs --target=linux-x64` 或 `node scripts/build.mjs --target=linux-arm64`。构建机须能解压 tar.xz。脚本从 [John Van Sickle](https://johnvansickle.com/ffmpeg/) 获取指定架构的静态构建 7.0.2，先按 [ffmpeg-linux.json](ffmpeg-linux.json) 核对归档大小和 SHA-256，再提取、逐项校验 `ffmpeg`、`ffprobe`、`GPLv3.txt` 和 `readme.txt`。下载地址的内容可能更新，摘要不符时停止，不要直接替换摘要。仅准备解码器可将命令中的 `build.mjs` 改为 `prepare-runtime.mjs`。
-
-完整产物在 `dist/<目标>/vision/`，解码器在包内 `runtime/ffmpeg/<目标>/`。启动时只使用本包组件。若安装方式没有保留执行位，插件在文件校验通过且文件属于当前用户时补上所有者执行位。遇到 `decoder_not_executable` 时检查文件所属用户、执行权限、只读或 noexec 挂载，按部署策略选择允许执行的插件目录。请勿修改系统策略或给整个目录批量提权。解码器损坏时重新构建或安装完整对应架构包，保留自己的数据。
+安装 Linux 程序包后，进入视听设置点击“一键准备文件处理组件”。从 npm 和 Docker Hub 直接获取适配本机的图像依赖、FFmpeg 9.1 和 ffprobe，准备一次后可离线使用。无需安装 Docker、系统 FFmpeg 或模型。启动、AI 工具调用不自动下载。命令行准备、断网预置、执行权限与校验方法见 [Linux 文件处理组件](LINUX-COMPONENTS.md)。下文 Windows ZIP 和 exe 文件不适用于 Linux。
 
 ## Windows x64
 

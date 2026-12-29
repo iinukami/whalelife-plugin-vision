@@ -1,0 +1,126 @@
+{
+  "assets": {
+    "sharp": {
+      "version": "0.35.5",
+      "url": "https://registry.npmjs.org/sharp/-/sharp-0.35.5.tgz",
+      "bytes": 214749,
+      "integrity": "sha512-Ywn4OnzGukp7CDMrp08RQ50YKmuwG47brZgIVPTvBaaAfQlRlygrRqSrxdCiL9M+LlzLBiJ68IR1QqvzHyjC7g=="
+    },
+    "@img/sharp-linux-x64": {
+      "version": "0.35.5",
+      "url": "https://registry.npmjs.org/@img/sharp-linux-x64/-/sharp-linux-x64-0.35.5.tgz",
+      "bytes": 186507,
+      "integrity": "sha512-SxFtLTeJInhAA9Q836kux2vZNeOBQEx658qvbboZScr0wIARym3IcGmW7KpVD5sbVg0Ojy+udFQdayYIZyoNog=="
+    },
+    "@img/sharp-libvips-linux-x64": {
+      "version": "1.3.4",
+      "url": "https://registry.npmjs.org/@img/sharp-libvips-linux-x64/-/sharp-libvips-linux-x64-1.3.4.tgz",
+      "bytes": 8219515,
+      "integrity": "sha512-GJ//SSXbnwSDes02umB3nDJLFcQzw8a18V8fyhqr6tV515tOEMdImjjxj1AoafMRz56F3PHgftnj1QEKSU1zkw=="
+    },
+    "@img/colour": {
+      "version": "1.1.0",
+      "url": "https://registry.npmjs.org/@img/colour/-/colour-1.1.0.tgz",
+      "bytes": 17410,
+      "integrity": "sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ=="
+    },
+    "detect-libc": {
+      "version": "2.1.2",
+      "url": "https://registry.npmjs.org/detect-libc/-/detect-libc-2.1.2.tgz",
+      "bytes": 7776,
+      "integrity": "sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ=="
+    },
+    "semver": {
+      "version": "7.8.6",
+      "url": "https://registry.npmjs.org/semver/-/semver-7.8.6.tgz",
+      "bytes": 33566,
+      "integrity": "sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw=="
+    },
+    "@img/sharp-linuxmusl-x64": {
+      "version": "0.35.5",
+      "url": "https://registry.npmjs.org/@img/sharp-linuxmusl-x64/-/sharp-linuxmusl-x64-0.35.5.tgz",
+      "bytes": 126941,
+      "integrity": "sha512-4KOphqB035HrVdqLZfCgMzzERrQkkzOwRhl4OAkRO1YCldbaFjySXMaK534Mo0V+LndnlJk+sbUyLeU0ULyD1A=="
+    },
+    "@img/sharp-libvips-linuxmusl-x64": {
+      "version": "1.3.4",
+      "url": "https://registry.npmjs.org/@img/sharp-libvips-linuxmusl-x64/-/sharp-libvips-linuxmusl-x64-1.3.4.tgz",
+      "bytes": 8269018,
+      "integrity": "sha512-6zXKeE/p39I1AmA3cJG35eyBGNqNddLnUXjhwBnsGjFPWqf5VKkDBEqaEkPDoTEtkxwi2vv8Tcr2mDyP4So7Fg=="
+    },
+    "@img/sharp-linux-arm64": {
+      "version": "0.35.5",
+      "url": "https://registry.npmjs.org/@img/sharp-linux-arm64/-/sharp-linux-arm64-0.35.5.tgz",
+      "bytes": 174710,
+      "integrity": "sha512-LYVx5JTsOM2CBzmxreh+nl64/3H6Xb09iSLknqH47z2T2DFFxDeFLP5y4dJwe6H7uGQlHPyEEtIqyo3DYsRwdQ=="
+    },
+    "@img/sharp-libvips-linux-arm64": {
+      "version": "1.3.4",
+      "url": "https://registry.npmjs.org/@img/sharp-libvips-linux-arm64/-/sharp-libvips-linux-arm64-1.3.4.tgz",
+      "bytes": 8485392,
+      "integrity": "sha512-Y3dgX/6lE2QhQb+Gxy0WZxfg9MEm/JBjamZpS2IklP7xIQoKN4hzAm7KcMVGtaVDt3neE9OKBC7vAfonA/Lr1A=="
+    },
+    "@img/sharp-linuxmusl-arm64": {
+      "version": "0.35.5",
+      "url": "https://registry.npmjs.org/@img/sharp-linuxmusl-arm64/-/sharp-linuxmusl-arm64-0.35.5.tgz",
+      "bytes": 122760,
+      "integrity": "sha512-9HbMclmI1zlNkFRs3z9/eBtDjfD0sGlrX1z6b1qwmiFY5ElDLh4BC0LPBdVp7z1DXFiKlIcznf+ZlsuZzLxQqg=="
+    },
+    "@img/sharp-libvips-linuxmusl-arm64": {
+      "version": "1.3.4",
+      "url": "https://registry.npmjs.org/@img/sharp-libvips-linuxmusl-arm64/-/sharp-libvips-linuxmusl-arm64-1.3.4.tgz",
+      "bytes": 8526011,
+      "integrity": "sha512-hvulFwtjUcagsis6BBxHwGFwWoNZjgYmULGVrZcyfNbjA8hKILbRxGg15/7w5HDyXHXUos/j6baAWqnCyQ2DWA=="
+    }
+  },
+  "sets": {
+    "x64-glibc": {
+      "packages": [
+        "sharp",
+        "@img/sharp-linux-x64",
+        "@img/sharp-libvips-linux-x64",
+        "@img/colour",
+        "detect-libc",
+        "semver"
+      ],
+      "fileCount": 126,
+      "treeSha256": "b48b5697b4991ed65e19907c32b2ae1b854d3dd6b527fa706761db45448926c5"
+    },
+    "x64-musl": {
+      "packages": [
+        "sharp",
+        "@img/sharp-linuxmusl-x64",
+        "@img/sharp-libvips-linuxmusl-x64",
+        "@img/colour",
+        "detect-libc",
+        "semver"
+      ],
+      "fileCount": 126,
+      "treeSha256": "773caef45bb9d19c4fc644b5a337f50e2b54aef0fd8171d923ed52dfe7a531d0"
+    },
+    "arm64-glibc": {
+      "packages": [
+        "sharp",
+        "@img/sharp-linux-arm64",
+        "@img/sharp-libvips-linux-arm64",
+        "@img/colour",
+        "detect-libc",
+        "semver"
+      ],
+      "fileCount": 126,
+      "treeSha256": "6650de4d06422bbbdab38e3709fe3435a0a9e5e4b1a928292d9a4428ab09463e"
+    },
+    "arm64-musl": {
+      "packages": [
+        "sharp",
+        "@img/sharp-linuxmusl-arm64",
+        "@img/sharp-libvips-linuxmusl-arm64",
+        "@img/colour",
+        "detect-libc",
+        "semver"
+      ],
+      "fileCount": 126,
+      "treeSha256": "62e0069c8bffd6761ed7b29ea1e2a35123a83773dad6b102410f17b3f62adc02"
+    }
+  }
+}
