@@ -296,6 +296,7 @@ export class LocalSpeech {
   }
   async start() {
     if (this.running || this.preparing) throw err('busy', '本地语音组件正在处理另一项任务。');
+    if (this.deps.platform !== 'win32-x64') return;
     this.phase = 'checking'; this.ready = false; this.errorText = undefined;
     try { this.supported(); await this.cleanupClips(this.signal); await this.verify(this.signal); this.ready = true; this.phase = 'ready'; }
     catch (e) {

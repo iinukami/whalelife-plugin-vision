@@ -2,7 +2,9 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  * Additional terms under AGPLv3 Section 7: see LICENSE-ADDITIONAL.
  */
-import sharp, { type Sharp, type Metadata, type OverlayOptions } from 'sharp';
+import type { Sharp, Metadata, OverlayOptions } from 'sharp';
+import { frameLabel } from './frame-label.ts';
+import { imageEngine } from './image-engine.ts';
 import { readFile } from 'node:fs/promises';
 import { runProcess } from './process.ts';
 import { selectSamples, uniformSamples } from './sampling.ts';
@@ -55,6 +57,7 @@ function checkPixels(w: number, h: number) {
     fail('media_dimensions', '媒体画面尺寸超过限制。');
 }
 async function imageMetadata(bytes: Buffer): Promise<Metadata> {
+  const sharp = imageEngine();
   try { return await sharp(bytes, IMAGE_OPTIONS).metadata(); }
   catch { fail('decode_failed', '图片无法解码或尺寸过大。'); }
 }
@@ -109,6 +112,7 @@ export async function inspectMedia(bytes: Buffer, path: string, requestedMime: s
   if (mime !== requestedMime) fail('mime_mismatch', '声明的媒体类型与文件内容不一致。');
   if (mime.startsWith('video/')) return probe(path, mime, decoder, signal);
   if (mime.startsWith('audio/')) return inspectAudio(path, mime, decoder, signal);
+  const sharp = imageEngine();
   if (bytes.length > 25 * MiB) fail('media_size', '图片或动图不得超过 25 MiB。');
   const meta = await imageMetadata(bytes);
   const expected = { 'image/png': 'png', 'image/jpeg': 'jpeg', 'image/gif': 'gif', 'image/webp': 'webp' }[mime];
@@ -184,6 +188,7 @@ async function videoSamples(entry: StoredMedia, from: number, to: number, decode
   return selectVisualSamples(grids, times, entry.info, options);
 }
 async function animationSamples(bytes: Buffer, from: number, to: number, info: MediaInfo, signal: AbortSignal, options: SamplingOptions) {
+  const sharp = imageEngine();
   const meta = await imageMetadata(bytes), timing = frameDelays(meta);
   const grids: Uint8Array[] = [], times: number[] = [];
   for (let step = 0; from + step / options.sampleFps < to; step++) {
@@ -201,6 +206,7 @@ function pageAt(starts: number[], at: number) {
   return page;
 }
 async function renderFrame(frame: DecodedFrame, detail: string, crop: Crop | undefined, signal: AbortSignal) {
+  const sharp = imageEngine();
   let bytes = await buffered(sharp(frame.bytes, IMAGE_OPTIONS).autoOrient().png(), signal);
   let pipe = sharp(bytes, IMAGE_OPTIONS);
   if (crop) {
@@ -218,6 +224,7 @@ async function renderFrame(frame: DecodedFrame, detail: string, crop: Crop | und
 export async function prepareMedia(entry: StoredMedia, input: PrepareInput, decoder: BundledDecoder, signal: AbortSignal, settings?: VisualSettings, videoSettings?: VideoSamplingSettings): Promise<PreparedMedia> {
   signal.throwIfAborted();
   if (entry.info.kind === 'audio') fail('no_visual', '该媒体只有声音，请使用统一视听入口。');
+  const sharp = imageEngine();
   const video = entry.info.kind === 'video';
   const segmentSeconds = video ? numberIn(videoSettings?.segmentSeconds ?? 30, 1, 60, '默认视频分析时长') : 30;
   const range = timeRange(input, entry.info, segmentSeconds);
@@ -327,7 +334,7 @@ export async function prepareMedia(entry: StoredMedia, input: PrepareInput, deco
       const item = group[i], x = (i % columns) * cell, y = Math.floor(i / columns) * (cell + 28);
       const thumb = await buffered(sharp(item.bytes).resize(cell, cell, { fit: 'contain', background: '#ffffff' }), signal);
       const text = `${item.index} | ${item.frame.atSeconds === null ? 'image' : item.frame.atSeconds.toFixed(2) + 's'}`;
-      composite.push({ input: thumb, left: x, top: y + 28 }, { input: Buffer.from(`<svg width="${cell}" height="28"><rect width="100%" height="100%" fill="white"/><text x="8" y="20" font-size="16" fill="black">${text}</text></svg>`), left: x, top: y });
+      composite.push({ input: thumb, left: x, top: y + 28 }, { ...frameLabel(text, cell), left: x, top: y });
       descriptors.push({ index: item.index, atSeconds: item.frame.atSeconds, reason: item.frame.reason,
         ...(item.role ? { role: item.role } : {}), ...(item.crop ? { crop: item.crop } : {}), rect: { x, y: y + 28, width: cell, height: cell } });
     }

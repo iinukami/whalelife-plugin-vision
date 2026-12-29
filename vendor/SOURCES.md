@@ -4,6 +4,18 @@
 
 用户或安装 agent 在本机获取、安装和校验组件，请先看 [FFmpeg 获取与安装说明](FFMPEG-INSTALL.md)。下面记录组件来源及重新分发要求。
 
+### Linux x64、ARM64 本地测试包
+
+[John Van Sickle 的 Linux 静态构建](https://johnvansickle.com/ffmpeg/) 7.0.2-static，GPLv3。两种架构的下载地址、归档长度、SHA-256 和四个成员各自的长度、摘要均固定在 [ffmpeg-linux.json](ffmpeg-linux.json)。归档摘要来自取得的 HTTPS 文件，未声明独立签名认证。上游 releases 地址可变化，内容变化即停止构建。仅取原始 ffmpeg、ffprobe、GPLv3.txt 和 readme.txt，保留版权、版本与构建信息。
+
+该版本早于 Windows 的 Gyan 构建。此处采用它是为同时支持 glibc 与 musl，公开使用前仍需复核版本维护情况。静态依赖、补丁与构建材料的完整对应源码尚未核齐，参见 [FFmpeg 分发说明](https://ffmpeg.org/legal.html)。这些本地测试包未获公开二进制发行确认。现有 Windows ZIP 分件安装方式不能直接读取此 tar.xz 归档，需独立确定可分发方案。
+
+### Linux 图像组件
+
+从 npm 官方 registry 按 `package-lock.json` 固定地址和 SHA-512 完整性值取得 sharp 0.35.5、对应架构的 linux 与 linuxmusl 原生模块以及 @img 的 libvips 1.3.4 包（libvips 8.18.7）。保留各包的许可和版本材料。依赖来源与构建说明见 [sharp](https://github.com/lovell/sharp) 和 [sharp-libvips](https://github.com/lovell/sharp-libvips)。公开分发前还需核对对应版本和各项依赖的许可材料。
+
+### Windows x64
+
 Windows x64 发行包携带 Gyan 的 FFmpeg 9.0.2 essentials 静态构建中的 ffmpeg 与 ffprobe，未修改二进制，不打包 ffplay。固定下载地址、上游校验值、逐文件摘要和 FFmpeg 源码提交见 [ffmpeg.json](ffmpeg.json)，不追随 latest。
 
 - [构建提供方](https://www.gyan.dev/ffmpeg/builds/)

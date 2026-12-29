@@ -68,7 +68,7 @@ export async function apply(ctx: Context) {
     next.mainModelViewing = typeof ctx.tools.registerMultimodal === 'function';
     next.localDescriptionTools = config.visualUnderstanding?.backend === 'ollama' && viewing;
     registerUnderstandTool(ctx, next, tools);
-    registerScreenTool(ctx, next, tools);
+    if (next.screen.status().supported) registerScreenTool(ctx, next, tools);
     ctx.signal.throwIfAborted();
     app = next;
   };

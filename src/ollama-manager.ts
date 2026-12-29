@@ -68,6 +68,7 @@ export class OllamaManager {
     return { ...this.value, ...(this.value.error ? { error: { ...this.value.error } } : {}) };
   }
   async init() {
+    if (!this.value.supported) return;
     try { Object.assign(this.value, await this.installer.inspect()); }
     catch (error) { this.value.error = safeError(error); this.value.phase = 'error'; }
   }
@@ -212,6 +213,7 @@ export class OllamaManager {
   }
   async action(action: 'check' | 'prepare' | 'start' | 'stop' | 'cancel'): Promise<void> {
     this.signal.throwIfAborted();
+    if (!this.value.supported) fail('ollama_platform', '一键准备当前支持 Windows x64；可使用已有模型连接。');
     if (action === 'cancel') { this.jobController?.abort(); await this.job; return; }
     if (this.job || this.value.busy) fail('ollama_busy', '本地模型正在准备或检查，请等待或取消当前操作。');
     if (action === 'stop') {
@@ -230,7 +232,6 @@ export class OllamaManager {
       if (action === 'check') await this.probe(signal);
       else {
         if (action === 'prepare' && !await this.probe(signal)) {
-          if (!this.value.supported) fail('ollama_platform', '一键准备当前支持 Windows x64；可使用已有模型连接。');
           if (!this.value.installed) await this.installer.prepare(signal, progress => Object.assign(this.value, progress));
           Object.assign(this.value, await this.installer.inspect());
         }
@@ -254,6 +255,7 @@ export class OllamaManager {
   }
   connection(): ModelConnection {
     const state = this.status();
+    if (!state.supported) fail('ollama_platform', '一键准备当前支持 Windows x64，可在视听设置中选择已有本机模型连接。');
     if (!this.origin || !state.running || !state.modelReady) fail('ollama_not_ready', '请在视听设置检测、准备并启动本地视觉模型。');
     return { id: 'vision-managed-local', name: '插件准备的本地视觉模型', model: OLLAMA_MODEL, type: 'custom',
       provider_id: 'vision-local-runtime', provider_name: '插件本地运行组件', protocol: 'openai-compatible',

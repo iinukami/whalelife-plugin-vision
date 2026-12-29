@@ -6,7 +6,7 @@ import { spawn, type ChildProcessByStdio } from 'node:child_process';
 import type { Readable } from 'node:stream';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import sharp from 'sharp';
+import { imageAvailable, imageEngine } from './image-engine.ts';
 import { VisionError, type PreparedImage } from './types.ts';
 
 export type ScreenSettings = { enabled: boolean; target: 'screen' | 'window'; seconds: number };
@@ -144,13 +144,14 @@ export class ScreenCapture {
   }
   status() {
     return { enabled: this.settings.enabled, supported: this.supported, busy: !!this.pending,
-      ready: this.settings.enabled && this.supported && !this.signal.aborted,
+      ready: this.settings.enabled && this.supported && imageAvailable && !this.signal.aborted,
       target: this.settings.target, seconds: this.settings.seconds, mode: 'on_demand', audioIncluded: false };
   }
   async capture(input: ScreenInput, signal: AbortSignal, visual: ScreenVisualSettings = {}): Promise<ScreenResult> {
     if (this.signal.aborted) error('stopped', '看屏已停用。');
-    if (!this.settings.enabled) error('screen_disabled', '按需看屏尚未开启，请在视听设置中启用。');
     if (!this.supported) error('unsupported_platform', '按需看屏当前仅支持 Windows 桌面。');
+    if (!this.settings.enabled) error('screen_disabled', '按需看屏尚未开启，请在视听设置中启用。');
+    if (!imageAvailable) error('image_unavailable', '图片组件无法加载，已停止看屏。');
     if (this.pending) error('screen_busy', '已有看屏任务正在执行，请稍后重试。');
     const o = record(input), mode = o.mode ?? 'snapshot', target = o.target ?? this.settings.target;
     if (mode !== 'snapshot' && mode !== 'observe') error('invalid_input', '看屏方式无效。');
@@ -192,7 +193,7 @@ export class ScreenCapture {
         error('screen_failed', '看屏目标记录无效。');
       if (targetId !== undefined && frame.targetId !== targetId) error('screen_target_changed', '看屏目标发生变化，本次结果未交付。');
       targetId = frame.targetId;
-      const pipeline = sharp(frame.jpeg, { limitInputPixels: MAX_PIXELS, failOn: 'warning' });
+      const pipeline = imageEngine()(frame.jpeg, { limitInputPixels: MAX_PIXELS, failOn: 'warning' });
       const meta = await pipeline.metadata();
       if (meta.format !== 'jpeg' || meta.width !== frame.width || meta.height !== frame.height || (meta.pages ?? 1) !== 1)
         error('screen_failed', '看屏图像与尺寸信息不匹配。');

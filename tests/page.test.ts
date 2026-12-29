@@ -8,6 +8,7 @@ import { settingsPage } from '../src/page.ts';
 class OptionFixture {
   textContent: string;
   value: string;
+  disabled = false;
   constructor(text: string, value: string) { this.textContent = text; this.value = value; }
 }
 type EventFixture = { target: ElementFixture; preventDefault(): void };
@@ -138,7 +139,11 @@ async function page(initial = fixtureState()) {
     throw Error('Unexpected request: ' + method + ' ' + path);
   };
   class FormDataFixture extends Map<string, string> {
-    constructor(node: ElementFixture) { super(Array.from(fields).filter(([, input]) => !input.disabled).map(([name, input]) => [name, input.value])); assert.equal(node, form); }
+    constructor(node: ElementFixture) {
+      super(Array.from(fields).filter(([, input]) => !input.disabled && !input.options.some(o => o.disabled && o.value === input.value))
+        .map(([name, input]) => [name, input.value]));
+      assert.equal(node, form);
+    }
   }
   const script = settingsPage.match(/<script type="module">([\s\S]*?)<\/script>/)![1];
   await runInNewContext('(async()=>{' + script + '\n})()', {
@@ -633,6 +638,77 @@ test('unsupported or absent manager interfaces never issue operations or claim r
     assert.equal(h.requests.some(r => r.path.includes('/ollama/')), false);
     assert.doesNotMatch(h.element('ollamaBadge').textContent, /已准备/);
   }
+});
+
+test('headless file processing keeps saved Windows choices without offering unsupported actions', async t => {
+  const initial = managedVisionState();
+  initial.config.screen = { enabled: true, target: 'screen', seconds: 23 };
+  Object.assign(initial.status.screen, initial.config.screen, { supported: false });
+  Object.assign(initial.status.audio.local, { supported: false, phase: 'error', error: 'unsupported' });
+  initial.ollamaSetup.supported = false;
+  const h = await page(initial); t.after(() => h.close());
+  assert.match(h.element('screenState').textContent, /当前平台不支持/);
+  assert.equal(h.element('screenControls').hidden, true);
+  assert.match(h.element('speechState').textContent, /不支持本地识别/);
+  assert.match(h.element('speechModeHelp').textContent, /手动选择云端/);
+  assert.equal(h.element('prepare').hidden, true);
+  assert.equal(h.element('downloadSettings').hidden, true);
+  assert.equal(h.element('resources').open, false);
+  assert.match(h.element('musicState').textContent, /可用.*本地基础估计/);
+  assert.equal(h.element('ollamaSetup').hidden, true);
+  assert.match(h.element('visionSourceHelp').textContent, /不支持一键准备.*已有模型连接/);
+  assert.match(h.element('state').textContent, /不支持一键准备/);
+  assert.equal(h.element('hero').dataset.tone, 'warn');
+  await h.prepare(); await h.ollama('prepare');
+  await h.edit('ttlSeconds', '1200');
+  await h.edit('localVisionSource', 'connection'); await h.edit('speechBackend', 'cloud'); await h.poll();
+  const managed = h.field('localVisionSource').options.find(o => o.value === 'managed')!;
+  const local = h.field('speechBackend').options.find(o => o.value === 'local')!;
+  assert.equal(managed.disabled, false); assert.equal(local.disabled, false);
+  await h.edit('localVisionSource', 'managed'); await h.edit('speechBackend', 'local'); await h.submit();
+  assert.equal(h.state.config.ttlSeconds, 1200);
+  assert.deepEqual(h.state.config.screen, initial.config.screen);
+  assert.deepEqual(h.state.config.audio, initial.config.audio);
+  assert.deepEqual(h.state.config.visualUnderstanding, initial.config.visualUnderstanding);
+  await h.edit('localVisionSource', 'connection'); await h.submit();
+  assert.equal(managed.disabled, true); assert.equal(local.disabled, false);
+  assert.equal(h.element('localVisionConnection').hidden, false);
+  assert.equal(h.field('localVisionModelId').value, 'saved-omni');
+  assert.match(h.element('imageState').textContent, /已选择本地模型/);
+  await h.edit('visualUnderstandingBackend', 'main'); await h.edit('speechBackend', 'cloud'); await h.submit();
+  assert.equal(local.disabled, true);
+  assert.match(h.element('detail').textContent, /不支持桌面看屏/);
+  assert.doesNotMatch(h.element('detail').textContent, /需另外开启|仅在调用时采集/);
+  assert.match(h.element('speechState').textContent, /已选择云端模型/);
+  assert.equal(h.state.config.audio.speechModelId, 'saved-stt');
+  assert.ok(h.requests.every(r => r.path.endsWith('/state') || r.path.endsWith('/config')));
+});
+
+test('image loading and executable failures affect independent capabilities and recover on refresh', async t => {
+  const initial = fixtureState();
+  initial.config.screen = { ...initial.screenDefaults, enabled: true };
+  Object.assign(initial.status.screen, initial.config.screen);
+  initial.status.imagePreparation = false;
+  const h = await page(initial); t.after(() => h.close());
+  for (const id of ['state', 'imageState', 'videoState']) assert.match(h.element(id).textContent, /图像组件不可用/);
+  assert.match(h.element('screenState').textContent, /图像组件不可用/);
+  assert.match(h.element('screenBadge').textContent, /已开启.*图像组件不可用/);
+  assert.equal(h.element('screenBadge').dataset.tone, 'warn');
+  assert.match(h.element('musicState').textContent, /可用.*本地/);
+  assert.match(h.element('imageHint').textContent, /图像组件.*平台/);
+  h.state.status.decoder = { ready: false, problem: 'decoder_not_executable' }; await h.poll();
+  assert.match(h.element('detail').textContent, /允许.*执行.*修复安装目录/);
+  assert.doesNotMatch(h.element('decoder').textContent, /图片仍可使用/);
+  assert.match(h.element('speechState').textContent, /无法执行/);
+  h.state.status.imagePreparation = true; await h.poll();
+  assert.equal(h.element('screenBadge').textContent, '已开启');
+  assert.equal(h.element('screenBadge').dataset.tone, 'ready');
+  assert.match(h.element('imageState').textContent, /接口已支持/);
+  assert.match(h.element('videoState').textContent, /无法执行/);
+  h.state.status.decoder = { ready: true }; await h.poll();
+  assert.match(h.element('videoState').textContent, /已就绪/);
+  assert.equal(h.element('hero').dataset.tone, 'ready');
+  assert.ok(h.requests.every(r => r.method === 'GET'));
 });
 
 test('saving and applying managed settings leaves an ongoing Ollama preparation independent', async t => {

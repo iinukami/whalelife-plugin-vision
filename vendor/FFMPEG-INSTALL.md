@@ -2,9 +2,19 @@
 
 本说明供用户和安装 agent 使用。FFmpeg 是独立的第三方项目，本插件用它读取媒体信息、提取视频画面和解码声音。**FFmpeg 不是语音识别模型，也不需要模型 API Key。** 本地语音模型另在插件设置中准备。
 
-当前插件支持 **Windows x64**，固定使用 Gyan 提供的 **FFmpeg 9.0.2 essentials_build**，包含配套的 `ffmpeg.exe` 和 `ffprobe.exe`。版本、下载地址、文件大小和 SHA-256 以随插件附带的 [ffmpeg.json](ffmpeg.json) 为准。插件会核验确切文件，其他版本、full/shared 构建或同版本不同构建不能直接替代。
+## Linux x64 和 ARM64
 
-## 选择安装方式
+完整的隔离测试包已经包含对应架构的 FFmpeg 和 ffprobe。使用 Node.js 24.22.1 或更新版本，无需系统 FFmpeg、桌面或常驻服务。下面的 Windows ZIP 和 exe 文件不能用于 Linux。
+
+从源码准备时，在插件仓库根目录执行 `node scripts/build.mjs --target=linux-x64` 或 `node scripts/build.mjs --target=linux-arm64`。构建机须能解压 tar.xz。脚本从 [John Van Sickle](https://johnvansickle.com/ffmpeg/) 获取指定架构的静态构建 7.0.2，先按 [ffmpeg-linux.json](ffmpeg-linux.json) 核对归档大小和 SHA-256，再提取、逐项校验 `ffmpeg`、`ffprobe`、`GPLv3.txt` 和 `readme.txt`。下载地址的内容可能更新，摘要不符时停止，不要直接替换摘要。仅准备解码器可将命令中的 `build.mjs` 改为 `prepare-runtime.mjs`。
+
+完整产物在 `dist/<目标>/vision/`，解码器在包内 `runtime/ffmpeg/<目标>/`。启动时只使用本包组件。若安装方式没有保留执行位，插件在文件校验通过且文件属于当前用户时补上所有者执行位。遇到 `decoder_not_executable` 时检查文件所属用户、执行权限、只读或 noexec 挂载，按部署策略选择允许执行的插件目录。请勿修改系统策略或给整个目录批量提权。解码器损坏时重新构建或安装完整对应架构包，保留自己的数据。
+
+## Windows x64
+
+Windows x64 固定使用 Gyan 提供的 **FFmpeg 9.0.2 essentials_build**，包含配套的 `ffmpeg.exe` 和 `ffprobe.exe`。版本、下载地址、文件大小和 SHA-256 以随插件附带的 [ffmpeg.json](ffmpeg.json) 为准。插件会核验确切文件，其他版本、full/shared 构建或同版本不同构建不能直接替代。
+
+## Windows 安装方式
 
 | 当前情况 | 操作 |
 | --- | --- |

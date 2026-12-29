@@ -6,8 +6,8 @@ import { temporaryDirectory } from './temporary-directory.ts';
 import { Vision } from '../src/runtime.ts';
 import { defaults, type Config } from '../src/types.ts';
 import { runProcess } from '../src/process.ts';
-import { BundledDecoder, bundledRoot } from '../src/decoder.ts';
-export const ffmpeg = join(bundledRoot, 'ffmpeg.exe');
+import { BundledDecoder, bundledRoot, decoderNames } from '../src/decoder.ts';
+export const ffmpeg = join(bundledRoot, decoderNames[0]);
 export async function fixture(t: TestContext, changes: Partial<Config> = {}, now?: () => number, decoder?: BundledDecoder) {
   const temp = await temporaryDirectory(t);
   const controller = new AbortController();

@@ -4,6 +4,7 @@
  */
 import { MediaStore } from './store.ts';
 import { BundledDecoder } from './decoder.ts';
+import { imageAvailable } from './image-engine.ts';
 import { inspectMedia, prepareMedia } from './media.ts';
 import { audioRange, extractAudio, audioMimes } from './audio-media.ts';
 import { audioTasks, type AudioTask } from './audio-types.ts';
@@ -48,12 +49,13 @@ export class Vision implements VisionService {
   }
   status() {
     return { version: VERSION, serviceVersion: '1.0.0', mediaPreparation: !this.closed && !this.signal.aborted,
+      imagePreparation: imageAvailable && !this.closed && !this.signal.aborted,
       mainModelViewing: this.mainModelViewing && !this.closed && !this.signal.aborted,
       localDescriptionTools: this.localDescriptionTools && !this.closed && !this.signal.aborted,
       localVision: this.localVision?.status() ?? { backend: this.config.visualUnderstanding?.backend ?? localVisionDefaults.backend, configured: false, busy: false },
       reason: this.config.visualUnderstanding?.backend === 'ollama' ? this.localDescriptionTools ? 'local_description_selected' : 'transient_required' : this.mainModelViewing ? 'ready' : 'multimodal_required',
       modelSupport: this.config.visualUnderstanding?.backend === 'ollama' ? 'local_model_must_accept_images_main_receives_text' : 'selected_provider_must_accept_images',
-      message: this.config.visualUnderstanding?.backend === 'ollama'
+      message: !imageAvailable ? '图片组件无法加载，声音仍可独立处理。' : this.config.visualUnderstanding?.backend === 'ollama'
         ? '已选择本地视觉描述；主模型只收到文字。配置存在不代表 Ollama 或模型已通过实际调用。'
         : this.mainModelViewing ? '可通过 vision_view 将图片和视频采样画面交给当前主模型。' : '媒体准备服务可用；主模型查看等待宿主公开多模态工具接口。',
       supported: ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/webm', ...audioMimes],

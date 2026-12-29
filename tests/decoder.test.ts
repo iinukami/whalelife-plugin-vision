@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { temporaryDirectory, root } from './temporary-directory.ts';
 import { movie } from './helpers.ts';
-import { BundledDecoder, bundledRoot } from '../src/decoder.ts';
+import { BundledDecoder, bundledRoot, decoderNames } from '../src/decoder.ts';
 
 test('packaged video decode works with an empty PATH and ignores legacy executable settings', async t => {
   const f = await temporaryDirectory(t); await movie(f.dir);
@@ -30,8 +30,8 @@ test('packaged video decode works with an empty PATH and ignores legacy executab
 
 test('a modified bundled executable is rejected before it can be run', async t => {
   const f = await temporaryDirectory(t), decoderRoot = join(f.dir, 'decoder'); await mkdir(decoderRoot);
-  for (const name of ['ffmpeg.exe','ffprobe.exe']) await copyFile(join(bundledRoot,name),join(decoderRoot,name));
-  const file = await open(join(decoderRoot, 'ffmpeg.exe'), 'r+');
+  for (const name of decoderNames) await copyFile(join(bundledRoot,name),join(decoderRoot,name));
+  const file = await open(join(decoderRoot, decoderNames[0]), 'r+');
   try { await file.write(Buffer.from([0]), 0, 1, 0); } finally { await file.close(); }
   const decoder = new BundledDecoder(decoderRoot); await decoder.start(new AbortController().signal);
   assert.equal(decoder.ready, false); assert.equal(decoder.problem, 'decoder_unavailable');

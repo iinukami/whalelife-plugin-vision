@@ -33,6 +33,8 @@ test('disabled, unsupported and cancelled capture do not invoke a source', async
   await assert.rejects(disabled.capture.capture({}, active()), { code: 'screen_disabled' });
   const unsupported = new ScreenCapture({ ...screenDefaults, enabled: true }, active(), { source, platform: 'linux' });
   await assert.rejects(unsupported.capture({}, active()), { code: 'unsupported_platform' });
+  const headless = new ScreenCapture(screenDefaults, active(), { source, platform: 'linux' });
+  await assert.rejects(headless.capture({}, active()), { code: 'unsupported_platform' });
   const cancelled = new AbortController(); cancelled.abort('private-reason');
   const enabled = setup(source);
   await assert.rejects(enabled.capture.capture({}, cancelled.signal), e => {

@@ -109,8 +109,9 @@ async function fixture(t: TestContext, baseline: 'current' | '213b52b') {
     const listed = await probe('tools'); assert.equal(listed.status, 200);
     const names = listed.body.map((tool: any) => tool.function.name);
     assert.equal(names.filter((name: string) => name === 'vision_status').length, 1);
-    const supported = backend === 'main' ? capabilities.body.native : capabilities.body.local;
+    const available = backend === 'main' ? capabilities.body.native : capabilities.body.local;
     for (const name of visualTools) {
+      const supported = available && (name !== 'screen_view' || process.platform === 'win32');
       assert.equal(names.filter((value: string) => value === name).length, supported ? 1 : 0,
         `${name} must have precisely one supported registration after applying ${backend}`);
       if (!supported) continue;

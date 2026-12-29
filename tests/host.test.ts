@@ -90,7 +90,7 @@ for (const baseline of ['current', '213b52b']) test(`packaged plugin on ${baseli
   assert.doesNotMatch(await (await get('settings')).text(), /name="ffmpegPath"|name="ffprobePath"/);
   assert.match(await (await get('settings')).text(), /旧宿主显示主模型查看暂不可用/);
   assert.equal(app.tools.list().some((x: any) => x.function.name === 'vision_view'), native);
-  assert.equal(app.tools.list().some((x: any) => x.function.name === 'screen_view'), native);
+  assert.equal(app.tools.list().some((x: any) => x.function.name === 'screen_view'), native && process.platform === 'win32');
   assert.equal(state.status.screen.enabled, false);
   assert.equal(state.status.visual.detail, 'auto');
   if (native) assert.deepEqual(app.tools.list().find((x: any) => x.function.name === 'vision_view').function.parameters.required, ['mediaRef']);
@@ -110,11 +110,13 @@ for (const baseline of ['current', '213b52b']) test(`packaged plugin on ${baseli
   assert.equal(status.ok, true); assert.equal(status.result.mainModelViewing, native);
   assert.ok(!JSON.stringify(status).includes('base64')); assert.ok(!JSON.stringify(status).includes(ref.mediaRef));
   assert.equal(modelCalls.length, 0, 'media preparation must not invoke any model');
-  if (native) {
+  if (native && process.platform === 'win32') {
     const screen = await app.tools.call('screen_view', { mode: 'snapshot' }, { id: input.sessionId, permission: 'full' });
     assert.ok(screen.result.every((part: any) => part.type === 'text'));
     assert.match(JSON.stringify(screen.result), /screen_disabled/);
     assert.equal(modelCalls.length, 0, 'disabled screen capture never starts a model request');
+  }
+  if (native) {
     const refused = await app.tools.call('vision_view', { mediaRef: ref.mediaRef, sessionId: input.sessionId }, { id: 'synthetic-other-session', permission: 'full' });
     assert.ok(!refused.result.some((part: any) => part.type === 'image'), 'model cannot override the trusted session');
     viewRef = ref.mediaRef;
@@ -261,7 +263,8 @@ for (const baseline of ['current', '213b52b']) test(`local visual routing on ${b
   const transientSupported = typeof app.tools.registerTransient === 'function';
   if (baseline === 'current') assert.equal(transientSupported, true);
   const registered = app.tools.list().map((tool: any) => tool.function.name);
-  for (const name of ['vision_view', 'media_understand', 'screen_view']) assert.equal(registered.includes(name), transientSupported);
+  for (const name of ['vision_view', 'media_understand']) assert.equal(registered.includes(name), transientSupported);
+  assert.equal(registered.includes('screen_view'), transientSupported && process.platform === 'win32');
   const url = `http://127.0.0.1:${app.web.server.address().port}`;
   const login = await fetch(url + '/api/login', { method: 'POST', body: '{}' });
   const cookie = login.headers.get('set-cookie')!.split(';')[0];
